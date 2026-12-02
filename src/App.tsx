@@ -1,0 +1,452 @@
+import React, {useCallback, useEffect, useState} from 'react';
+import {ArrowDown, Building2, CheckCircle2, Lock, Phone, Unlock} from 'lucide-react';
+import {AdminPasscodeModal} from './components/AdminPasscodeModal';
+import {CalculatorSection} from './components/CalculatorSection';
+import {GallerySection} from './components/GallerySection';
+import {PriceTableSection} from './components/PriceTableSection';
+import {CompanyConfig, GalleryRecordItem, ScrapPriceItem} from './types';
+import {formatTimestamp} from './utils/format';
+
+// ============================================================================
+// [배포용 기본 설정 상수] 추후 실제 운영 단가 및 연락처로 이곳만 수정하면 됩니다.
+// ============================================================================
+export const DEFAULT_SCRAP_PRICES: ScrapPriceItem[] = [
+  {
+    id: 'item-1',
+    category: '고철/비철',
+    name: '[입력 필요: 품목 1]',
+    pricePerKg: 0,
+    isExample: true,
+    note: '[입력 필요: 비고]',
+  },
+  {
+    id: 'item-2',
+    category: '고철/비철',
+    name: '[입력 필요: 품목 2]',
+    pricePerKg: 0,
+    isExample: true,
+    note: '[입력 필요: 비고]',
+  },
+  {
+    id: 'item-3',
+    category: '고철/비철',
+    name: '[입력 필요: 품목 3]',
+    pricePerKg: 0,
+    isExample: true,
+    note: '[입력 필요: 비고]',
+  },
+  {
+    id: 'item-4',
+    category: '특수금속',
+    name: '[입력 필요: 품목 4]',
+    pricePerKg: 0,
+    isExample: true,
+    note: '[입력 필요: 비고]',
+  },
+  {
+    id: 'item-5',
+    category: '특수금속',
+    name: '[입력 필요: 품목 5]',
+    pricePerKg: 0,
+    isExample: true,
+    note: '[입력 필요: 비고]',
+  },
+];
+
+export const COMPANY_CONFIG: CompanyConfig = {
+  companyName: 'T.M.C(보물금속)',
+  phone: '[입력 필요: 영업팀장 전화번호]',
+  email: '[입력 필요: 영업팀장 이메일]',
+  kakaoUrl: '[입력 필요: 카카오톡 문의 링크]',
+};
+
+export const ADMIN_PASSCODE = '0907';
+
+export const DEFAULT_GALLERY_ITEMS: GalleryRecordItem[] = [
+  {
+    id: 'gallery-example-1',
+    imageUrl: '/assets/aistudio/KakaoTalk_20261202_143709047_e95e2227.jpg',
+    caption: '티타늄공장 초경링쏘 매입',
+    isDefault: true,
+  },
+  {
+    id: 'gallery-example-2',
+    imageUrl: '/src/assets/images/gallery_steel_scrap_1796188679286.jpg',
+    caption: 'OO현장 철스크랩 수량 수거 완료 (예시)',
+    isDefault: true,
+  },
+  {
+    id: 'gallery-example-3',
+    imageUrl: '/src/assets/images/gallery_aluminum_scrap_1796188680445.jpg',
+    caption: 'OO공장 알루미늄스크랩 수량 수거 완료 (예시)',
+    isDefault: true,
+  },
+];
+
+const HERO_IMAGE_PATH = '/src/assets/images/hero_scrap_facility_1796188678434.jpg';
+
+const STORAGE_KEYS = {
+  prices: 'tmc_scrap_prices_v1',
+  updatedAt: 'tmc_scrap_updated_at_v1',
+  gallery: 'tmc_gallery_items_v1',
+};
+
+function loadStoredPrices(): ScrapPriceItem[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.prices);
+    if (!raw) return DEFAULT_SCRAP_PRICES;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed.map((item) => ({
+        ...item,
+        category:
+          item.category === '특수금속' || item.category === '철스크랩'
+            ? '특수금속'
+            : '고철/비철',
+      }));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_SCRAP_PRICES;
+}
+
+function loadStoredUpdatedAt(): string {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.updatedAt);
+    if (raw) return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return formatTimestamp(new Date());
+}
+
+function loadStoredGallery(): GalleryRecordItem[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.gallery);
+    if (!raw) return DEFAULT_GALLERY_ITEMS;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_GALLERY_ITEMS;
+}
+
+export default function App() {
+  const [prices, setPrices] = useState<ScrapPriceItem[]>(loadStoredPrices);
+  const [lastUpdated, setLastUpdated] = useState<string>(loadStoredUpdatedAt);
+  const [galleryItems, setGalleryItems] = useState<GalleryRecordItem[]>(loadStoredGallery);
+  const [selectedItemId, setSelectedItemId] = useState<string>(() => loadStoredPrices()[0]?.id ?? '');
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
+  const [toastMessage, setToastMessage] = useState<string>('');
+  const [heroImageBroken, setHeroImageBroken] = useState<boolean>(false);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = window.setTimeout(() => setToastMessage(''), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toastMessage]);
+
+  useEffect(() => {
+    if (!prices.some((p) => p.id === selectedItemId) && prices[0]) {
+      setSelectedItemId(prices[0].id);
+    }
+  }, [prices, selectedItemId]);
+
+  const scrollToSection = (sectionId: string) => {
+    const target = document.getElementById(sectionId);
+    if (target) {
+      target.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
+  };
+
+  const handleSelectRowFromTable = (id: string) => {
+    setSelectedItemId(id);
+    scrollToSection('calculator');
+  };
+
+  const handleSavePrices = (updatedPrices: ScrapPriceItem[]) => {
+    const nowFormatted = formatTimestamp(new Date());
+    setPrices(updatedPrices);
+    setLastUpdated(nowFormatted);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.prices, JSON.stringify(updatedPrices));
+      window.localStorage.setItem(STORAGE_KEYS.updatedAt, nowFormatted);
+    } catch {
+      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.');
+    }
+  };
+
+  const handleAddGalleryItem = (newItem: GalleryRecordItem) => {
+    const updated = [newItem, ...galleryItems];
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
+      setGalleryItems(updated);
+    } catch {
+      showToast('저장 용량이 초과되어 사진을 저장할 수 없습니다. 기존 사진을 삭제한 뒤 다시 시도해 주세요.');
+    }
+  };
+
+  const handleDeleteGalleryItem = (id: string) => {
+    const updated = galleryItems.filter((item) => item.id !== id);
+    setGalleryItems(updated);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
+      showToast('실적 사진이 삭제되었습니다.');
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAdminButtonClick = () => {
+    if (isAdminUnlocked) {
+      setIsAdminUnlocked(false);
+      showToast('관리자 모드가 잠금 처리되었습니다.');
+    } else {
+      setIsAdminModalOpen(true);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-white text-[#0F172A]">
+      {/* 헤더 */}
+      <header className="sticky top-0 z-30 border-b border-[#CBD5E1] bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-8 sm:px-6">
+          <a
+            href="#top"
+            className="text-sm font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 sm:text-base"
+          >
+            [T.M.C(보물금속)]
+          </a>
+
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#475569]">
+            <a
+              href="#price-table"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('price-table');
+              }}
+              className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+            >
+              매입 단가표
+            </a>
+            <a
+              href="#calculator"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('calculator');
+              }}
+              className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+            >
+              견적 계산기
+            </a>
+            <a
+              href="#gallery"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('gallery');
+              }}
+              className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+            >
+              수거 실적
+            </a>
+          </nav>
+
+          <div className="flex flex-col items-end rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1 text-[10px] leading-tight font-medium text-[#475569] shrink-0 sm:flex-row sm:items-center sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs">
+            <span className="font-semibold text-[#0F172A] whitespace-nowrap">
+              오늘의 확정 매입 단가
+            </span>
+            <span aria-hidden="true" className="hidden text-[#CBD5E1] sm:inline">
+              |
+            </span>
+            <span className="font-mono-num text-[#1E3A8A] tabular-nums whitespace-nowrap">
+              {lastUpdated}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main id="top">
+        {/* 히어로 섹션 */}
+        <section className="border-b border-[#CBD5E1]/70 bg-white py-8 sm:py-12 lg:py-16">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
+              <div className="flex flex-col justify-center lg:col-span-6">
+                <h1 className="text-center text-balance text-[26px] font-bold leading-snug tracking-tight text-[#0F172A] sm:text-4xl lg:leading-tight">
+                  [T.M.C(보물금속)] B2B 금속스크랩 매입 안내
+                </h1>
+                <p className="mt-3 mx-auto max-w-xl text-center text-sm leading-relaxed text-[#475569] sm:mt-4 sm:text-base">
+                  보물같은 신뢰를 바탕으로 귀사의 자원을 바로 견적지원 해드립니다.
+                </p>
+
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('calculator')}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-6 text-sm font-semibold text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap"
+                  >
+                    <span>단가 및 견적 계산</span>
+                    <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </button>
+
+                  <a
+                    href={`tel:${COMPANY_CONFIG.phone}`}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-6 text-sm font-semibold text-[#0F172A] hover:border-[#0F172A] hover:bg-white transition-colors whitespace-nowrap"
+                  >
+                    <Phone className="h-4 w-4 shrink-0 text-[#1E3A8A]" aria-hidden="true" />
+                    <span>전화 상담 연결</span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6">
+                <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] lg:h-full">
+                  {!heroImageBroken ? (
+                    <img
+                      src={HERO_IMAGE_PATH}
+                      alt="T.M.C(보물금속) B2B 금속스크랩 야적장 및 선별 현장"
+                      referrerPolicy="no-referrer"
+                      onError={() => setHeroImageBroken(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#F8FAFC] p-6 text-center text-[#64748B]">
+                      <Building2 className="h-10 w-10 text-[#475569]" aria-hidden="true" />
+                      <span className="text-sm font-semibold text-[#0F172A]">
+                        T.M.C(보물금속) B2B 금속스크랩 매입 센터
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 오늘의 매입 단가표 섹션 */}
+        <PriceTableSection
+          prices={prices}
+          selectedItemId={selectedItemId}
+          onSelectItem={handleSelectRowFromTable}
+          isAdminUnlocked={isAdminUnlocked}
+          onSavePrices={handleSavePrices}
+          onLockAdmin={() => {
+            setIsAdminUnlocked(false);
+            showToast('관리자 모드가 잠금 처리되었습니다.');
+          }}
+          onShowToast={showToast}
+        />
+
+        {/* 예상 매입액 계산기 & 다채널 견적 전달 섹션 */}
+        <CalculatorSection
+          prices={prices}
+          selectedItemId={selectedItemId}
+          onSelectItem={setSelectedItemId}
+          companyConfig={COMPANY_CONFIG}
+          onShowToast={showToast}
+        />
+
+        {/* 주요 현장 매입·수거 실적 갤러리 섹션 */}
+        <GallerySection
+          items={galleryItems}
+          isAdminUnlocked={isAdminUnlocked}
+          onAddItem={handleAddGalleryItem}
+          onDeleteItem={handleDeleteGalleryItem}
+          onShowToast={showToast}
+        />
+      </main>
+
+      {/* 푸터 (하단 고정 바에 가리지 않도록 pb-24 확보) */}
+      <footer className="border-t border-[#CBD5E1] bg-[#F8FAFC] pt-10 pb-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="space-y-2 text-xs leading-relaxed text-[#475569] sm:text-sm">
+            <p className="font-bold text-[#0F172A]">{COMPANY_CONFIG.companyName}</p>
+            <p className="break-words">
+              전화 {COMPANY_CONFIG.phone} (예시) <span className="mx-1.5 text-[#CBD5E1]">|</span> 이메일{' '}
+              {COMPANY_CONFIG.email} (예시)
+            </p>
+            <p className="text-xs text-[#64748B]">
+              본 페이지는 매입 단가 및 실적 안내 전용이며, 문의업체의 정보는 일절 수집하거나 공개하지 않습니다.
+            </p>
+          </div>
+
+          <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#CBD5E1] pt-5">
+            <span className="hidden w-20 sm:inline-block" aria-hidden="true" />
+            <p className="text-center text-xs font-semibold text-[#64748B]">
+              연습용 예시 페이지
+            </p>
+            <button
+              type="button"
+              onClick={handleAdminButtonClick}
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-md px-2.5 text-xs font-medium text-[#64748B] hover:bg-white hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+              aria-label={isAdminUnlocked ? '관리자 모드 잠금' : '관리자 모드 열기'}
+            >
+              {isAdminUnlocked ? (
+                <>
+                  <Unlock className="h-3.5 w-3.5 text-[#1E3A8A]" aria-hidden="true" />
+                  <span className="text-[#1E3A8A]">관리자 해제됨</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>관리자</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {/* 하단 고정 빠른 문의 바 */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#CBD5E1] bg-white/95 backdrop-blur-md">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-2.5 px-4 py-2 sm:px-6">
+          <button
+            type="button"
+            onClick={() => scrollToSection('calculator')}
+            className="flex min-h-[44px] items-center justify-center rounded-lg border border-[#475569] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap sm:text-sm"
+          >
+            예상 견적 확인
+          </button>
+          <a
+            href={`tel:${COMPANY_CONFIG.phone}`}
+            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 text-xs font-semibold text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap sm:text-sm"
+          >
+            <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>전화 상담 연결</span>
+          </a>
+        </div>
+      </div>
+
+      {/* 토스트 알림 */}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white shadow-lg sm:text-sm whitespace-nowrap"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* 관리자 확인 코드 모달 */}
+      <AdminPasscodeModal
+        isOpen={isAdminModalOpen}
+        onClose={() => setIsAdminModalOpen(false)}
+        expectedPasscode={ADMIN_PASSCODE}
+        onUnlockSuccess={() => {
+          setIsAdminUnlocked(true);
+          showToast('앱 제공자 관리 모드가 활성화되었습니다.');
+        }}
+      />
+    </div>
+  );
+}
