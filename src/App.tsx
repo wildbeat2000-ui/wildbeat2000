@@ -161,6 +161,33 @@ export default function App() {
     }
   }, [prices, selectedItemId]);
 
+  useEffect(() => {
+    const currentUrl = window.location.origin + window.location.pathname;
+    const ogImageUrl = `${window.location.origin}/og-image.jpg`;
+
+    const setMetaTag = (attr: 'property' | 'name', key: string, value: string) => {
+      let tag = document.querySelector(`meta[${attr}="${key}"]`);
+      if (!tag) {
+        tag = document.createElement('meta');
+        tag.setAttribute(attr, key);
+        document.head.appendChild(tag);
+      }
+      tag.setAttribute('content', value);
+    };
+
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', currentUrl);
+
+    setMetaTag('property', 'og:url', currentUrl);
+    setMetaTag('property', 'og:image', ogImageUrl);
+    setMetaTag('name', 'twitter:image', ogImageUrl);
+  }, []);
+
   const scrollToSection = (sectionId: string) => {
     const target = document.getElementById(sectionId);
     if (target) {
