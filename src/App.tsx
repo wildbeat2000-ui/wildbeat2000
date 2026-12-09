@@ -94,7 +94,6 @@ export const DEFAULT_MARKET_NEWS: MarketNewsItem[] = [
   {
     id: 'news-sample-1',
     date: '2026-12-09',
-    category: '글로벌 LME',
     title: '[예시] LME 전기동 및 알루미늄 일일 시황 동향',
     content:
       '글로벌 전기동 정련 공급 타이트 기조 속에 LME 3개월물 구리 가격이 견조한 지지선을 유지했으며, 알루미늄 역시 안정적인 산업 수요에 힘입어 보합 강세를 나타냈습니다.',
@@ -104,50 +103,45 @@ export const DEFAULT_MARKET_NEWS: MarketNewsItem[] = [
   {
     id: 'news-sample-2',
     date: '2026-12-09',
-    category: '비철금속',
     title: '[예시] 국내 동·황동 스크랩 수급 및 매입 전망',
     content:
       '전선 제조사들의 4분기 원자재 확보 수요가 이어지면서 국내 스크랩 야적장 내 상동·황동 절분 유입이 안정적인 흐름을 보이고 있습니다.',
-    source: '국내 비철 시황 데스크 (예시)',
+    source: '국내 스크랩 시황 데스크 (예시)',
     isSample: true,
   },
   {
     id: 'news-sample-3',
     date: '2026-12-09',
-    category: '철스크랩',
-    title: '[예시] 중량 철스크랩(생철·중량) 매입 단가 동향',
+    title: '[예시] 중량 스크랩(생철·중량) 매입 단가 동향',
     content:
       '국내 주요 제강사들이 이번 주 기본 매입 단가를 동결한 가운데, 고품질 중량 스크랩 재고 확보 중심의 선별 매입 기조를 유지하고 있습니다.',
-    source: '철스크랩 시황 데스크 (예시)',
+    source: '스크랩 시황 데스크 (예시)',
     isSample: true,
   },
   {
     id: 'news-sample-4',
     date: '2026-12-08',
-    category: '비철금속',
     title: '[예시] 알루미늄 6061·압출 스크랩 해외 오퍼 동향',
     content:
       '동남아 및 인도향 알루미늄 스크랩 수요 회복세에 따라 국내 수출 물량 문의가 소폭 증가하고 있습니다.',
-    source: '국내 비철 시황 데스크 (예시)',
+    source: '국내 스크랩 시황 데스크 (예시)',
     isSample: true,
   },
   {
     id: 'news-sample-5',
     date: '2026-12-07',
-    category: '철스크랩',
     title: '[예시] 철거 현장 발생 H빔·고철 물량 출하 분석',
     content:
       '연말 건설 현장 정리 물량이 일부 출회되면서 수도권 야적장 입고량이 전주 대비 소폭 상승했습니다.',
-    source: '철스크랩 시황 데스크 (예시)',
+    source: '스크랩 시황 데스크 (예시)',
     isSample: true,
   },
   {
     id: 'news-sample-6',
     date: '2026-12-06',
-    category: '글로벌 LME',
-    title: '[예시] 환율 변동성과 비철금속 수입 원가 영향',
+    title: '[예시] 환율 변동성과 금속 스크랩 수입 원가 영향',
     content:
-      '원/달러 환율 강세가 지속되면서 국내 비철 스크랩 매입 단가 산정 시 환율 프리미엄 반영 폭이 확대되고 있습니다.',
+      '원/달러 환율 강세가 지속되면서 국내 금속 스크랩 매입 단가 산정 시 환율 프리미엄 반영 폭이 확대되고 있습니다.',
     source: 'LME / 일일 브리핑 (예시)',
     isSample: true,
   },
@@ -251,16 +245,6 @@ function loadStoredCompanyConfig(): CompanyConfig {
   return COMPANY_CONFIG;
 }
 
-function normalizeNewsCategory(category: unknown): MarketNewsItem['category'] {
-  if (category === '글로벌 LME' || category === 'Global LME') {
-    return '글로벌 LME';
-  }
-  if (category === '철스크랩' || category === 'Ferrous') {
-    return '철스크랩';
-  }
-  return '비철금속';
-}
-
 function loadStoredMarketNews(): MarketNewsItem[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEYS.marketNews);
@@ -275,10 +259,7 @@ function loadStoredMarketNews(): MarketNewsItem[] {
           const localizedSample = DEFAULT_MARKET_NEWS.find((s) => s.id === item.id);
           if (localizedSample) return localizedSample;
         }
-        return {
-          ...item,
-          category: normalizeNewsCategory(item?.category),
-        };
+        return item;
       });
     }
   } catch {
