@@ -4,8 +4,9 @@ import {AdminPasscodeModal} from './components/AdminPasscodeModal';
 import {CalculatorSection} from './components/CalculatorSection';
 import {CallFlipButton} from './components/CallFlipButton';
 import {GallerySection} from './components/GallerySection';
+import {MarketNewsSection} from './components/MarketNewsSection';
 import {PriceTableSection} from './components/PriceTableSection';
-import {CompanyConfig, GalleryRecordItem, ScrapPriceItem} from './types';
+import {CompanyConfig, GalleryRecordItem, MarketNewsItem, ScrapPriceItem} from './types';
 import {formatTimestamp} from './utils/format';
 
 // ============================================================================
@@ -89,6 +90,69 @@ export const DEFAULT_GALLERY_ITEMS: GalleryRecordItem[] = [
   },
 ];
 
+export const DEFAULT_MARKET_NEWS: MarketNewsItem[] = [
+  {
+    id: 'news-sample-1',
+    date: '2026-12-09',
+    category: '글로벌 LME',
+    title: '[예시] LME 전기동 및 알루미늄 일일 시황 동향',
+    content:
+      '글로벌 전기동 정련 공급 타이트 기조 속에 LME 3개월물 구리 가격이 견조한 지지선을 유지했으며, 알루미늄 역시 안정적인 산업 수요에 힘입어 보합 강세를 나타냈습니다.',
+    source: 'LME / 일일 브리핑 (예시)',
+    isSample: true,
+  },
+  {
+    id: 'news-sample-2',
+    date: '2026-12-09',
+    category: '비철금속',
+    title: '[예시] 국내 동·황동 스크랩 수급 및 매입 전망',
+    content:
+      '전선 제조사들의 4분기 원자재 확보 수요가 이어지면서 국내 스크랩 야적장 내 상동·황동 절분 유입이 안정적인 흐름을 보이고 있습니다.',
+    source: '국내 비철 시황 데스크 (예시)',
+    isSample: true,
+  },
+  {
+    id: 'news-sample-3',
+    date: '2026-12-09',
+    category: '철스크랩',
+    title: '[예시] 중량 철스크랩(생철·중량) 매입 단가 동향',
+    content:
+      '국내 주요 제강사들이 이번 주 기본 매입 단가를 동결한 가운데, 고품질 중량 스크랩 재고 확보 중심의 선별 매입 기조를 유지하고 있습니다.',
+    source: '철스크랩 시황 데스크 (예시)',
+    isSample: true,
+  },
+  {
+    id: 'news-sample-4',
+    date: '2026-12-08',
+    category: '비철금속',
+    title: '[예시] 알루미늄 6061·압출 스크랩 해외 오퍼 동향',
+    content:
+      '동남아 및 인도향 알루미늄 스크랩 수요 회복세에 따라 국내 수출 물량 문의가 소폭 증가하고 있습니다.',
+    source: '국내 비철 시황 데스크 (예시)',
+    isSample: true,
+  },
+  {
+    id: 'news-sample-5',
+    date: '2026-12-07',
+    category: '철스크랩',
+    title: '[예시] 철거 현장 발생 H빔·고철 물량 출하 분석',
+    content:
+      '연말 건설 현장 정리 물량이 일부 출회되면서 수도권 야적장 입고량이 전주 대비 소폭 상승했습니다.',
+    source: '철스크랩 시황 데스크 (예시)',
+    isSample: true,
+  },
+  {
+    id: 'news-sample-6',
+    date: '2026-12-06',
+    category: '글로벌 LME',
+    title: '[예시] 환율 변동성과 비철금속 수입 원가 영향',
+    content:
+      '원/달러 환율 강세가 지속되면서 국내 비철 스크랩 매입 단가 산정 시 환율 프리미엄 반영 폭이 확대되고 있습니다.',
+    source: 'LME / 일일 브리핑 (예시)',
+    isSample: true,
+  },
+];
+
 const HERO_IMAGE_PATH = '/assets/aistudio/Gemini_Generated_Image_vjc73uvjc73uvjc7_51d00611.png';
 
 const STORAGE_KEYS = {
@@ -96,6 +160,7 @@ const STORAGE_KEYS = {
   updatedAt: 'tmc_scrap_updated_at_v1',
   gallery: 'tmc_gallery_items_v1',
   companyConfig: 'tmc_company_config_v1',
+  marketNews: 'tmc_market_news_v1',
 };
 
 function normalizeCategory(category: unknown): ScrapPriceItem['category'] {
@@ -186,10 +251,47 @@ function loadStoredCompanyConfig(): CompanyConfig {
   return COMPANY_CONFIG;
 }
 
+function normalizeNewsCategory(category: unknown): MarketNewsItem['category'] {
+  if (category === '글로벌 LME' || category === 'Global LME') {
+    return '글로벌 LME';
+  }
+  if (category === '철스크랩' || category === 'Ferrous') {
+    return '철스크랩';
+  }
+  return '비철금속';
+}
+
+function loadStoredMarketNews(): MarketNewsItem[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.marketNews);
+    if (!raw) return DEFAULT_MARKET_NEWS;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      if (parsed.length === 3 && parsed.every((item) => item?.isSample)) {
+        return DEFAULT_MARKET_NEWS;
+      }
+      return parsed.map((item) => {
+        if (item?.isSample) {
+          const localizedSample = DEFAULT_MARKET_NEWS.find((s) => s.id === item.id);
+          if (localizedSample) return localizedSample;
+        }
+        return {
+          ...item,
+          category: normalizeNewsCategory(item?.category),
+        };
+      });
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_MARKET_NEWS;
+}
+
 export default function App() {
   const [prices, setPrices] = useState<ScrapPriceItem[]>(loadStoredPrices);
   const [lastUpdated, setLastUpdated] = useState<string>(loadStoredUpdatedAt);
   const [galleryItems, setGalleryItems] = useState<GalleryRecordItem[]>(loadStoredGallery);
+  const [marketNews, setMarketNews] = useState<MarketNewsItem[]>(loadStoredMarketNews);
   const [companyConfig, setCompanyConfig] = useState<CompanyConfig>(loadStoredCompanyConfig);
   const [isEditingCompanyInfo, setIsEditingCompanyInfo] = useState<boolean>(false);
   const [companyDraft, setCompanyDraft] = useState<CompanyConfig>(loadStoredCompanyConfig);
@@ -301,6 +403,38 @@ export default function App() {
     try {
       window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
       showToast('실적 사진이 삭제되었습니다.');
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAddNewsItem = (newItem: MarketNewsItem) => {
+    const updated = [newItem, ...marketNews];
+    setMarketNews(updated);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.marketNews, JSON.stringify(updated));
+    } catch {
+      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.');
+    }
+  };
+
+  const handleUpdateNewsItem = (updatedItem: MarketNewsItem) => {
+    const updated = marketNews.map((item) =>
+      item.id === updatedItem.id ? updatedItem : item
+    );
+    setMarketNews(updated);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.marketNews, JSON.stringify(updated));
+    } catch {
+      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.');
+    }
+  };
+
+  const handleDeleteNewsItem = (id: string) => {
+    const updated = marketNews.filter((item) => item.id !== id);
+    setMarketNews(updated);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.marketNews, JSON.stringify(updated));
     } catch {
       // ignore
     }
@@ -426,6 +560,16 @@ export default function App() {
             >
               수거 실적
             </a>
+            <a
+              href="#market-news"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('market-news');
+              }}
+              className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+            >
+              스크랩뉴스
+            </a>
           </nav>
 
           <div className="flex flex-col items-end rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1 text-[10px] leading-tight font-medium text-[#475569] shrink-0 sm:flex-row sm:items-center sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs">
@@ -537,6 +681,16 @@ export default function App() {
           onAddItem={handleAddGalleryItem}
           onUpdateItem={handleUpdateGalleryItem}
           onDeleteItem={handleDeleteGalleryItem}
+          onShowToast={showToast}
+        />
+
+        {/* 일일 금속 스크랩 뉴스 게시판 섹션 */}
+        <MarketNewsSection
+          items={marketNews}
+          isAdminUnlocked={isAdminUnlocked}
+          onAddItem={handleAddNewsItem}
+          onUpdateItem={handleUpdateNewsItem}
+          onDeleteItem={handleDeleteNewsItem}
           onShowToast={showToast}
         />
       </main>

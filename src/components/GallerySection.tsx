@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ImagePlus,
+  LayoutGrid,
   Pencil,
   Trash2,
   Warehouse,
@@ -57,6 +58,9 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
   // 관리자 삭제 확인 모달 상태
   const [deletingItem, setDeletingItem] = useState<GalleryRecordItem | null>(null);
 
+  // 전체 보기 모달 상태
+  const [isAllModalOpen, setIsAllModalOpen] = useState<boolean>(false);
+
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 768px)');
     const handleMediaChange = () => {
@@ -94,7 +98,7 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
   }, [editPreviewUrl]);
 
   useEffect(() => {
-    if (!editingItem && !deletingItem) return;
+    if (!editingItem && !deletingItem && !isAllModalOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (!isEditProcessing) {
@@ -104,11 +108,12 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
           setEditErrorMsg('');
         }
         setDeletingItem(null);
+        setIsAllModalOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [editingItem, deletingItem, isEditProcessing]);
+  }, [editingItem, deletingItem, isEditProcessing, isAllModalOpen]);
 
   const isPrevDisabled = totalPages <= 1 || safePage <= 0;
   const isNextDisabled = totalPages <= 1 || safePage >= totalPages - 1;
@@ -276,7 +281,7 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
             <span className="mr-1 font-mono-num text-xs font-medium text-[#475569] tabular-nums">
               {items.length > 0 ? `${safePage + 1} / ${totalPages}` : '0 / 0'}
             </span>
@@ -297,6 +302,15 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
               className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#475569] bg-[#0F172A] text-white transition-colors hover:border-[#1E3A8A] hover:bg-[#1E3A8A] disabled:cursor-not-allowed disabled:border-[#CBD5E1] disabled:bg-[#F8FAFC] disabled:text-[#94A3B8]"
             >
               <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAllModalOpen(true)}
+              disabled={items.length === 0}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#1E3A8A] transition-colors hover:border-[#1E3A8A] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap sm:text-sm"
+            >
+              <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>전체 보기 ({items.length})</span>
             </button>
           </div>
         </div>
@@ -638,6 +652,107 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
               >
                 삭제
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* 전체 보기 스크롤 모달 */}
+      {isAllModalOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gallery-all-modal-title"
+          onClick={() => setIsAllModalOpen(false)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#CBD5E1] bg-[#F8FAFC] px-5 py-4 sm:px-6">
+              <div>
+                <h3
+                  id="gallery-all-modal-title"
+                  className="text-base font-bold text-[#0F172A] sm:text-lg"
+                >
+                  주요 현장 매입·수거 실적 전체 보기 ({items.length}건)
+                </h3>
+                <p className="mt-0.5 text-xs text-[#475569]">
+                  등록된 모든 현장 수거 실적을 한눈에 확인하실 수 있습니다.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAllModalOpen(false)}
+                aria-label="전체 보기 닫기"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-[#475569] transition-colors hover:bg-white hover:text-[#0F172A]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto bg-[#F8FAFC] p-5 sm:p-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {items.map((item) => {
+                  const isBroken = brokenImageIds[item.id];
+                  return (
+                    <article
+                      key={item.id}
+                      className="group relative overflow-hidden rounded-xl border border-[#CBD5E1] bg-white"
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0F172A]/5">
+                        {!isBroken ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.caption}
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setBrokenImageIds((prev) => ({...prev, [item.id]: true}))
+                            }
+                            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#F8FAFC] p-4 text-center text-[#64748B]">
+                            <Warehouse className="h-8 w-8 text-[#475569]" aria-hidden="true" />
+                            <span className="text-xs font-medium">{item.caption}</span>
+                          </div>
+                        )}
+
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0F172A]/85 via-[#0F172A]/40 to-transparent" />
+
+                        <div className="absolute inset-x-3 bottom-3">
+                          <div className="inline-block max-w-full rounded-lg bg-[#0F172A]/90 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-xs sm:text-sm">
+                            {item.caption}
+                          </div>
+                        </div>
+
+                        {isAdminUnlocked && (
+                          <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg bg-[#0F172A]/85 px-2.5 text-xs font-semibold text-white backdrop-blur-xs hover:bg-[#1E3A8A] transition-colors"
+                              aria-label={`${item.caption} 수정`}
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>수정</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingItem(item)}
+                              className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg bg-[#0F172A]/85 px-2.5 text-xs font-semibold text-white backdrop-blur-xs hover:bg-red-700 transition-colors"
+                              aria-label={`${item.caption} 삭제`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>삭제</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

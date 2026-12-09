@@ -28,3 +28,15 @@ export interface CompanyConfig {
   warehouse: string;
   office: string;
 }
+
+export type NewsCategory = '비철금속' | '철스크랩' | '글로벌 LME';
+
+export interface MarketNewsItem {
+  id: string;
+  date: string;
+  category: NewsCategory;
+  title: string;
+  content: string;
+  source?: string;
+  isSample?: boolean;
+}
