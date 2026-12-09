@@ -13,7 +13,7 @@ import {formatTimestamp} from './utils/format';
 export const DEFAULT_SCRAP_PRICES: ScrapPriceItem[] = [
   {
     id: 'item-1',
-    category: '고철/비철',
+    category: '비철스크랩',
     name: '[입력 필요: 품목 1]',
     pricePerKg: 0,
     isExample: true,
@@ -21,7 +21,7 @@ export const DEFAULT_SCRAP_PRICES: ScrapPriceItem[] = [
   },
   {
     id: 'item-2',
-    category: '고철/비철',
+    category: '비철스크랩',
     name: '[입력 필요: 품목 2]',
     pricePerKg: 0,
     isExample: true,
@@ -29,7 +29,7 @@ export const DEFAULT_SCRAP_PRICES: ScrapPriceItem[] = [
   },
   {
     id: 'item-3',
-    category: '고철/비철',
+    category: '합금 / 특수금속',
     name: '[입력 필요: 품목 3]',
     pricePerKg: 0,
     isExample: true,
@@ -37,7 +37,7 @@ export const DEFAULT_SCRAP_PRICES: ScrapPriceItem[] = [
   },
   {
     id: 'item-4',
-    category: '특수금속',
+    category: '합금 / 특수금속',
     name: '[입력 필요: 품목 4]',
     pricePerKg: 0,
     isExample: true,
@@ -45,7 +45,7 @@ export const DEFAULT_SCRAP_PRICES: ScrapPriceItem[] = [
   },
   {
     id: 'item-5',
-    category: '특수금속',
+    category: '고철 / 기타 스크랩',
     name: '[입력 필요: 품목 5]',
     pricePerKg: 0,
     isExample: true,
@@ -83,13 +83,23 @@ export const DEFAULT_GALLERY_ITEMS: GalleryRecordItem[] = [
   },
 ];
 
-const HERO_IMAGE_PATH = '/src/assets/images/hero_scrap_facility_1796188678434.jpg';
+const HERO_IMAGE_PATH = '/assets/aistudio/Gemini_Generated_Image_vjc73uvjc73uvjc7_51d00611.png';
 
 const STORAGE_KEYS = {
   prices: 'tmc_scrap_prices_v1',
   updatedAt: 'tmc_scrap_updated_at_v1',
   gallery: 'tmc_gallery_items_v1',
 };
+
+function normalizeCategory(category: unknown): ScrapPriceItem['category'] {
+  if (category === '합금 / 특수금속' || category === '특수금속') {
+    return '합금 / 특수금속';
+  }
+  if (category === '고철 / 기타 스크랩' || category === '철스크랩') {
+    return '고철 / 기타 스크랩';
+  }
+  return '비철스크랩';
+}
 
 function loadStoredPrices(): ScrapPriceItem[] {
   try {
@@ -99,10 +109,7 @@ function loadStoredPrices(): ScrapPriceItem[] {
     if (Array.isArray(parsed) && parsed.length > 0) {
       return parsed.map((item) => ({
         ...item,
-        category:
-          item.category === '특수금속' || item.category === '철스크랩'
-            ? '특수금속'
-            : '고철/비철',
+        category: normalizeCategory(item.category),
       }));
     }
   } catch {
@@ -222,6 +229,19 @@ export default function App() {
     }
   };
 
+  const handleUpdateGalleryItem = (updatedItem: GalleryRecordItem) => {
+    const updated = galleryItems.map((item) =>
+      item.id === updatedItem.id ? updatedItem : item
+    );
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
+      setGalleryItems(updated);
+      showToast('실적 카드가 수정되었습니다.');
+    } catch {
+      showToast('저장 용량이 초과되어 변경 사항을 저장할 수 없습니다.');
+    }
+  };
+
   const handleDeleteGalleryItem = (id: string) => {
     const updated = galleryItems.filter((item) => item.id !== id);
     setGalleryItems(updated);
@@ -249,9 +269,19 @@ export default function App() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-8 sm:px-6">
           <a
             href="#top"
-            className="text-sm font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 sm:text-base"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({top: 0, behavior: 'smooth'});
+            }}
+            aria-label="T.M.C(보물금속) 페이지 맨 위로 이동"
+            className="flex items-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] rounded"
           >
-            [T.M.C(보물금속)]
+            <img
+              src="/assets/aistudio/_____3aac2a37.jpg"
+              alt="T.M.C Treasure Metal Company"
+              referrerPolicy="no-referrer"
+              className="h-9 w-auto max-w-[128px] object-contain mix-blend-multiply sm:h-11 sm:max-w-[160px]"
+            />
           </a>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#475569]">
@@ -307,18 +337,26 @@ export default function App() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
               <div className="flex flex-col justify-center lg:col-span-6">
-                <h1 className="text-center text-balance text-[26px] font-bold leading-snug tracking-tight text-[#0F172A] sm:text-4xl lg:leading-tight">
-                  [T.M.C(보물금속)] B2B 금속스크랩 매입 안내
+                <h1 className="mx-auto w-full break-keep text-center text-[22px] font-bold leading-[1.35] tracking-tight text-[#0F172A] sm:text-4xl sm:leading-tight">
+                  <span className="block">
+                    <img
+                      src="/assets/aistudio/KakaoTalk_20261209_162211693_eca6f30c.jpg"
+                      alt="T.M.C(보물금속)"
+                      referrerPolicy="no-referrer"
+                      className="mx-auto h-32 w-auto max-w-[240px] object-contain sm:h-40 sm:max-w-[320px] lg:h-44"
+                    />
+                  </span>
+                  <span className="mt-2 block sm:mt-3">B2B 금속스크랩 매입 안내</span>
                 </h1>
                 <p className="mt-3 mx-auto max-w-xl text-center text-sm leading-relaxed text-[#475569] sm:mt-4 sm:text-base">
                   보물같은 신뢰를 바탕으로 귀사의 자원을 바로 견적지원 해드립니다.
                 </p>
 
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="mx-auto mt-6 flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:items-center sm:justify-center">
                   <button
                     type="button"
                     onClick={() => scrollToSection('calculator')}
-                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-6 text-sm font-semibold text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap"
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-6 text-sm font-semibold text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap sm:w-auto sm:min-w-[176px]"
                   >
                     <span>단가 및 견적 계산</span>
                     <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -326,7 +364,7 @@ export default function App() {
 
                   <a
                     href={`tel:${COMPANY_CONFIG.phone}`}
-                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-6 text-sm font-semibold text-[#0F172A] hover:border-[#0F172A] hover:bg-white transition-colors whitespace-nowrap"
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-6 text-sm font-semibold text-[#0F172A] hover:border-[#0F172A] hover:bg-white transition-colors whitespace-nowrap sm:w-auto sm:min-w-[176px]"
                   >
                     <Phone className="h-4 w-4 shrink-0 text-[#1E3A8A]" aria-hidden="true" />
                     <span>전화 상담 연결</span>
@@ -339,10 +377,10 @@ export default function App() {
                   {!heroImageBroken ? (
                     <img
                       src={HERO_IMAGE_PATH}
-                      alt="T.M.C(보물금속) B2B 금속스크랩 야적장 및 선별 현장"
+                      alt="T.M.C(보물금속) 현장 담당자 및 금속스크랩 매입 야적장"
                       referrerPolicy="no-referrer"
                       onError={() => setHeroImageBroken(true)}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover object-[center_20%]"
                     />
                   ) : (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#F8FAFC] p-6 text-center text-[#64748B]">
@@ -386,6 +424,7 @@ export default function App() {
           items={galleryItems}
           isAdminUnlocked={isAdminUnlocked}
           onAddItem={handleAddGalleryItem}
+          onUpdateItem={handleUpdateGalleryItem}
           onDeleteItem={handleDeleteGalleryItem}
           onShowToast={showToast}
         />

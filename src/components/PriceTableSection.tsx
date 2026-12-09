@@ -13,6 +13,15 @@ interface PriceTableSectionProps {
   onShowToast: (message: string) => void;
 }
 
+const PRICE_COLUMNS: {
+  category: ScrapCategory;
+  headerBgClass: string;
+}[] = [
+  {category: '비철스크랩', headerBgClass: 'bg-[#1E3A8A]'},
+  {category: '합금 / 특수금속', headerBgClass: 'bg-[#0F172A]'},
+  {category: '고철 / 기타 스크랩', headerBgClass: 'bg-[#1E3A8A]'},
+];
+
 export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
   prices,
   selectedItemId,
@@ -40,9 +49,20 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
         if (item.id !== id) return item;
         if (field === 'pricePerKg') {
           const numericVal = typeof value === 'number' ? value : Number(value);
+          const safeVal = Number.isNaN(numericVal) || numericVal < 0 ? 0 : Math.floor(numericVal);
           return {
             ...item,
-            pricePerKg: Number.isNaN(numericVal) || numericVal < 0 ? 0 : Math.floor(numericVal),
+            pricePerKg: safeVal,
+            isInquiry: safeVal > 0 ? false : item.isInquiry,
+            isExample: false,
+          };
+        }
+        if (field === 'isInquiry') {
+          const checked = Boolean(value);
+          return {
+            ...item,
+            isInquiry: checked,
+            pricePerKg: checked ? 0 : item.pricePerKg,
             isExample: false,
           };
         }
@@ -58,11 +78,12 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
   const handleAddDraftRow = () => {
     const newItem: ScrapPriceItem = {
       id: `item-${Date.now()}`,
-      category: '고철/비철',
+      category: '비철스크랩',
       name: '',
       pricePerKg: 0,
       note: '',
       isExample: false,
+      isInquiry: false,
     };
     setDraftPrices((prev) => [...prev, newItem]);
   };
@@ -93,6 +114,16 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
     onShowToast('공지 단가 및 최종 공지 시각이 저장되었습니다.');
   };
 
+  const formatPriceCell = (item: ScrapPriceItem): string => {
+    if (item.isInquiry || (!item.isExample && item.pricePerKg <= 0)) {
+      return '별도문의';
+    }
+    if (item.isExample && item.pricePerKg <= 0) {
+      return '0원 (예시)';
+    }
+    return `${formatNumber(item.pricePerKg)}원`;
+  };
+
   return (
     <section id="price-table" className="scroll-mt-20 py-10 sm:py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -110,76 +141,95 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
           </p>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-white">
-          <table className="w-full table-fixed border-collapse text-left">
-            <thead>
-              <tr className="border-b border-[#CBD5E1] bg-[#F8FAFC] text-[11px] font-semibold text-[#475569] sm:text-sm">
-                <th scope="col" className="w-[23%] px-2 py-3 whitespace-nowrap sm:w-[15%] sm:px-5">
-                  구분
-                </th>
-                <th scope="col" className="w-[29%] px-2 py-3 sm:w-[35%] sm:px-5">
-                  품목명
-                </th>
-                <th scope="col" className="w-[26%] px-2 py-3 text-right sm:w-[22%] sm:px-5">
-                  공지 단가(원/kg)
-                </th>
-                <th scope="col" className="w-[22%] px-2 py-3 sm:w-[28%] sm:px-5">
-                  비고
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#CBD5E1]/70 text-[11px] sm:text-sm">
-              {prices.map((item) => {
-                const isSelected = item.id === selectedItemId;
-                const priceDisplay =
-                  item.isExample && item.pricePerKg === 0
-                    ? '0원 (예시)'
-                    : `${formatNumber(item.pricePerKg)}원`;
+        {/* 3단 카테고리 카드 단가표 (모바일 1열, 태블릿/PC 3열) */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:items-start">
+          {PRICE_COLUMNS.map((column) => {
+            const categoryItems = prices.filter((item) => item.category === column.category);
 
-                return (
-                  <tr
-                    key={item.id}
-                    tabIndex={0}
-                    role="button"
-                    aria-pressed={isSelected}
-                    onClick={() => onSelectItem(item.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onSelectItem(item.id);
-                      }
-                    }}
-                    className={`cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E3A8A] ${
-                      isSelected
-                        ? 'bg-[#1E3A8A]/[0.06] text-[#0F172A]'
-                        : 'bg-white text-[#0F172A] hover:bg-[#F8FAFC]'
-                    }`}
-                  >
-                    <td className="px-2 py-3.5 align-middle font-medium text-[#475569] whitespace-nowrap sm:px-5">
-                      {item.category}
-                    </td>
-                    <td className="px-2 py-3.5 align-middle font-semibold text-[#0F172A] sm:px-5">
-                      <div className="flex items-center gap-1 break-words">
-                        <span>{item.name}</span>
-                        {isSelected && (
-                          <Check
-                            className="h-3.5 w-3.5 shrink-0 text-[#1E3A8A]"
-                            aria-label="선택된 품목"
-                          />
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-2 py-3.5 text-right align-middle font-mono-num font-bold text-[#1E3A8A] tabular-nums whitespace-nowrap sm:px-5">
-                      {priceDisplay}
-                    </td>
-                    <td className="px-2 py-3.5 align-middle text-[#64748B] break-words sm:px-5">
-                      {item.note}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+            return (
+              <div
+                key={column.category}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+              >
+                <div
+                  className={`${column.headerBgClass} rounded-t-xl px-4 py-3 text-center text-sm font-bold text-white sm:text-base`}
+                >
+                  {column.category}
+                </div>
+
+                <div className="grid grid-cols-2 divide-x divide-slate-100 border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold text-slate-500 sm:text-xs">
+                  <div className="px-3 py-2 text-center">품목명</div>
+                  <div className="px-3 py-2 text-center">공지 단가(원/kg)</div>
+                </div>
+
+                {categoryItems.length > 0 ? (
+                  <div className="divide-y divide-slate-100">
+                    {categoryItems.map((item) => {
+                      const isSelected = item.id === selectedItemId;
+                      const priceDisplay = formatPriceCell(item);
+                      const isInquiryStyle = priceDisplay === '별도문의';
+                      const showNoteSubtext =
+                        Boolean(item.note) &&
+                        item.note !== '-' &&
+                        item.note !== '[입력 필요: 비고]';
+
+                      return (
+                        <div
+                          key={item.id}
+                          tabIndex={0}
+                          role="button"
+                          aria-pressed={isSelected}
+                          onClick={() => onSelectItem(item.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onSelectItem(item.id);
+                            }
+                          }}
+                          className={`grid cursor-pointer grid-cols-2 divide-x divide-slate-100 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E3A8A] ${
+                            isSelected ? 'bg-[#1E3A8A]/[0.06]' : 'bg-white hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="flex flex-col items-center justify-center px-3 py-3 text-center">
+                            <div className="flex items-center justify-center gap-1 break-keep text-xs font-semibold text-slate-800 sm:text-sm">
+                              <span>{item.name}</span>
+                              {isSelected && (
+                                <Check
+                                  className="h-3.5 w-3.5 shrink-0 text-[#1E3A8A]"
+                                  aria-label="선택된 품목"
+                                />
+                              )}
+                            </div>
+                            {showNoteSubtext && (
+                              <span className="mt-0.5 break-keep text-[11px] font-normal text-slate-400">
+                                {item.note}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-center px-3 py-3 text-center">
+                            <span
+                              className={`tabular-nums whitespace-nowrap text-xs sm:text-sm ${
+                                isInquiryStyle
+                                  ? 'font-semibold text-slate-600'
+                                  : 'font-mono-num font-bold text-slate-900'
+                              }`}
+                            >
+                              {priceDisplay}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="px-4 py-8 text-center text-xs text-slate-400">
+                    등록된 품목이 없습니다.
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {isAdminUnlocked && (
@@ -190,7 +240,7 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
                   앱 제공자 전용 단가 관리 패널
                 </h3>
                 <p className="mt-0.5 text-xs text-[#475569]">
-                  수정 후 '공지 단가 적용 및 저장'을 누르면 단가표·공지 시각·계산기에 즉시 반영됩니다.
+                  수정 후 '공지 단가 적용 및 저장'을 누르면 3단 단가표·공지 시각·계산기에 즉시 반영됩니다.
                 </p>
               </div>
               <button
@@ -209,7 +259,7 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
                   key={item.id}
                   className="grid grid-cols-1 gap-2.5 rounded-lg border border-[#CBD5E1] bg-white p-3 sm:grid-cols-12 sm:items-center"
                 >
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-3">
                     <label className="mb-1 block text-[11px] font-semibold text-[#64748B] sm:hidden">
                       구분 ({idx + 1})
                     </label>
@@ -221,12 +271,13 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
                       aria-label={`품목 ${idx + 1} 구분`}
                       className="min-h-[44px] w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 text-sm text-[#0F172A] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
                     >
-                      <option value="고철/비철">고철/비철</option>
-                      <option value="특수금속">특수금속</option>
+                      <option value="비철스크랩">비철스크랩</option>
+                      <option value="합금 / 특수금속">합금 / 특수금속</option>
+                      <option value="고철 / 기타 스크랩">고철 / 기타 스크랩</option>
                     </select>
                   </div>
 
-                  <div className="sm:col-span-4">
+                  <div className="sm:col-span-3">
                     <label className="mb-1 block text-[11px] font-semibold text-[#64748B] sm:hidden">
                       품목명
                     </label>
@@ -248,19 +299,20 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
                       type="number"
                       min={0}
                       step={1}
-                      value={item.pricePerKg}
+                      disabled={Boolean(item.isInquiry)}
+                      value={item.isInquiry ? 0 : item.pricePerKg}
                       onChange={(e) =>
                         handleDraftChange(item.id, 'pricePerKg', Number(e.target.value))
                       }
                       placeholder="원/kg"
                       aria-label={`품목 ${idx + 1} 단가`}
-                      className="min-h-[44px] w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-right font-mono-num text-sm text-[#0F172A] focus:border-[#1E3A8A] focus:bg-white focus:outline-none"
+                      className="min-h-[44px] w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-right font-mono-num text-sm text-[#0F172A] focus:border-[#1E3A8A] focus:bg-white focus:outline-none disabled:opacity-50"
                     />
                   </div>
 
-                  <div className="sm:col-span-3">
+                  <div className="sm:col-span-2">
                     <label className="mb-1 block text-[11px] font-semibold text-[#64748B] sm:hidden">
-                      비고
+                      비고 (서브텍스트)
                     </label>
                     <input
                       type="text"
@@ -272,11 +324,23 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
                     />
                   </div>
 
-                  <div className="flex justify-end sm:col-span-1">
+                  <div className="flex items-center justify-between gap-2 sm:col-span-2 sm:justify-end">
+                    <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-xs font-medium text-[#475569] whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(item.isInquiry)}
+                        onChange={(e) =>
+                          handleDraftChange(item.id, 'isInquiry', e.target.checked)
+                        }
+                        className="h-4 w-4 rounded border-[#CBD5E1] accent-[#1E3A8A]"
+                      />
+                      <span>별도문의</span>
+                    </label>
+
                     <button
                       type="button"
                       onClick={() => handleDeleteDraftRow(item.id)}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#CBD5E1] bg-white text-[#64748B] hover:border-red-300 hover:bg-red-50 hover:text-red-700 transition-colors"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#CBD5E1] bg-white text-[#64748B] hover:border-red-300 hover:bg-red-50 hover:text-red-700 transition-colors shrink-0"
                       aria-label={`${item.name || '품목'} 삭제`}
                     >
                       <Trash2 className="h-4 w-4" />

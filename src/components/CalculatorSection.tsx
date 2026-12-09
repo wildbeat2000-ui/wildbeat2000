@@ -24,8 +24,11 @@ export const CalculatorSection: React.FC<CalculatorSectionProps> = ({
   const selectedItem = prices.find((item) => item.id === selectedItemId) ?? prices[0];
   const numericWeight = weightInput ? Number(weightInput.replace(/[^0-9]/g, '')) : 0;
   const isValidQuantity = Boolean(selectedItem) && numericWeight >= 1;
-  const unitPrice = selectedItem ? selectedItem.pricePerKg : 0;
-  const totalAmount = isValidQuantity ? unitPrice * numericWeight : 0;
+  const isInquiryItem = Boolean(
+    selectedItem && (selectedItem.isInquiry || selectedItem.pricePerKg <= 0)
+  );
+  const unitPrice = selectedItem && !selectedItem.isInquiry ? selectedItem.pricePerKg : 0;
+  const totalAmount = isValidQuantity && !isInquiryItem ? unitPrice * numericWeight : 0;
 
   const formattedUnitPrice = formatNumber(unitPrice);
   const formattedWeight = formatNumber(numericWeight);
@@ -33,9 +36,9 @@ export const CalculatorSection: React.FC<CalculatorSectionProps> = ({
 
   const quoteSummaryText = `[T.M.C(보물금속) 견적 문의]
 - 품목: ${selectedItem ? selectedItem.name : ''}
-- 당사 공지 단가: ${formattedUnitPrice}원/kg
+- 당사 공지 단가: ${isInquiryItem ? '별도 문의 품목' : `${formattedUnitPrice}원/kg`}
 - 예상 수량: ${formattedWeight}kg
-- 예상 매입액: ${formattedTotal}원
+- 예상 매입액: ${isInquiryItem ? '별도 문의 품목 (유선/사진 상담)' : `${formattedTotal}원`}
 * 현장 사진 첨부 문의드립니다.`;
 
   const handleWeightChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -137,8 +140,8 @@ export const CalculatorSection: React.FC<CalculatorSectionProps> = ({
                   {prices.map((item) => (
                     <option key={item.id} value={item.id}>
                       [{item.category}] {item.name} —{' '}
-                      {item.isExample && item.pricePerKg === 0
-                        ? '0원/kg (예시)'
+                      {item.isInquiry || item.pricePerKg <= 0
+                        ? '별도 문의 품목'
                         : `${formatNumber(item.pricePerKg)}원/kg`}
                     </option>
                   ))}
@@ -158,12 +161,12 @@ export const CalculatorSection: React.FC<CalculatorSectionProps> = ({
                     <span className="truncate font-medium text-[#0F172A]">
                       적용 공지 단가:{' '}
                       <strong className="font-mono-num text-[#1E3A8A] tabular-nums">
-                        {formattedUnitPrice}원/kg
+                        {isInquiryItem ? '별도 문의 품목' : `${formattedUnitPrice}원/kg`}
                       </strong>
                     </span>
                   </div>
                   <span className="shrink-0 text-xs font-medium text-[#64748B]">
-                    (당사 확정 기준)
+                    {isInquiryItem ? '(유선/사진 안내)' : '(당사 확정 기준)'}
                   </span>
                 </div>
               </div>
@@ -235,14 +238,27 @@ export const CalculatorSection: React.FC<CalculatorSectionProps> = ({
                 총 예상 매입 금액
               </span>
               <div className="mt-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 sm:p-5">
-                <div className="font-mono-num text-3xl font-bold tracking-tight text-[#1E3A8A] tabular-nums sm:text-4xl">
-                  {formattedTotal}
-                  <span className="ml-1 text-xl font-bold text-[#0F172A]">원</span>
-                </div>
-                <p className="mt-2 text-xs text-[#64748B] tabular-nums">
-                  {selectedItem ? selectedItem.name : '-'} · {formattedUnitPrice}원/kg ×{' '}
-                  {formattedWeight}kg
-                </p>
+                {isInquiryItem ? (
+                  <>
+                    <div className="text-2xl font-bold tracking-tight text-[#1E3A8A] sm:text-3xl">
+                      별도 문의 품목
+                    </div>
+                    <p className="mt-2 text-xs text-[#64748B] tabular-nums">
+                      {selectedItem ? selectedItem.name : '-'} · 수량 {formattedWeight}kg (현장 사진·전화 문의 안내)
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="font-mono-num text-3xl font-bold tracking-tight text-[#1E3A8A] tabular-nums sm:text-4xl">
+                      {formattedTotal}
+                      <span className="ml-1 text-xl font-bold text-[#0F172A]">원</span>
+                    </div>
+                    <p className="mt-2 text-xs text-[#64748B] tabular-nums">
+                      {selectedItem ? selectedItem.name : '-'} · {formattedUnitPrice}원/kg ×{' '}
+                      {formattedWeight}kg
+                    </p>
+                  </>
+                )}
               </div>
 
               {validationError && (

@@ -1,4 +1,4 @@
-export type ScrapCategory = '고철/비철' | '특수금속';
+export type ScrapCategory = '비철스크랩' | '합금 / 특수금속' | '고철 / 기타 스크랩';
 
 export interface ScrapPriceItem {
   id: string;
@@ -7,6 +7,7 @@ export interface ScrapPriceItem {
   pricePerKg: number;
   note: string;
   isExample?: boolean;
+  isInquiry?: boolean;
 }
 
 export interface GalleryRecordItem {
