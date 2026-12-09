@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {ArrowDown, Building2, CheckCircle2, Lock, Phone, Unlock} from 'lucide-react';
+import {ArrowDown, Building2, CheckCircle2, Lock, Pencil, Phone, Unlock} from 'lucide-react';
 import {AdminPasscodeModal} from './components/AdminPasscodeModal';
 import {CalculatorSection} from './components/CalculatorSection';
 import {GallerySection} from './components/GallerySection';
@@ -58,6 +58,9 @@ export const COMPANY_CONFIG: CompanyConfig = {
   phone: '[입력 필요: 영업팀장 전화번호]',
   email: '[입력 필요: 영업팀장 이메일]',
   kakaoUrl: '[입력 필요: 카카오톡 문의 링크]',
+  blog: '[입력 필요: 공식 블로그 주소]',
+  warehouse: '[입력 필요: 창고 주소]',
+  office: '[입력 필요: 사무실 주소]',
 };
 
 export const ADMIN_PASSCODE = '0907';
@@ -89,6 +92,7 @@ const STORAGE_KEYS = {
   prices: 'tmc_scrap_prices_v1',
   updatedAt: 'tmc_scrap_updated_at_v1',
   gallery: 'tmc_gallery_items_v1',
+  companyConfig: 'tmc_company_config_v1',
 };
 
 function normalizeCategory(category: unknown): ScrapPriceItem['category'] {
@@ -142,10 +146,40 @@ function loadStoredGallery(): GalleryRecordItem[] {
   return DEFAULT_GALLERY_ITEMS;
 }
 
+function loadStoredCompanyConfig(): CompanyConfig {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.companyConfig);
+    if (!raw) return COMPANY_CONFIG;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return {
+        companyName:
+          typeof parsed.companyName === 'string' && parsed.companyName.trim()
+            ? parsed.companyName
+            : COMPANY_CONFIG.companyName,
+        phone: typeof parsed.phone === 'string' ? parsed.phone : COMPANY_CONFIG.phone,
+        email: typeof parsed.email === 'string' ? parsed.email : COMPANY_CONFIG.email,
+        kakaoUrl:
+          typeof parsed.kakaoUrl === 'string' ? parsed.kakaoUrl : COMPANY_CONFIG.kakaoUrl,
+        blog: typeof parsed.blog === 'string' ? parsed.blog : COMPANY_CONFIG.blog,
+        warehouse:
+          typeof parsed.warehouse === 'string' ? parsed.warehouse : COMPANY_CONFIG.warehouse,
+        office: typeof parsed.office === 'string' ? parsed.office : COMPANY_CONFIG.office,
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return COMPANY_CONFIG;
+}
+
 export default function App() {
   const [prices, setPrices] = useState<ScrapPriceItem[]>(loadStoredPrices);
   const [lastUpdated, setLastUpdated] = useState<string>(loadStoredUpdatedAt);
   const [galleryItems, setGalleryItems] = useState<GalleryRecordItem[]>(loadStoredGallery);
+  const [companyConfig, setCompanyConfig] = useState<CompanyConfig>(loadStoredCompanyConfig);
+  const [isEditingCompanyInfo, setIsEditingCompanyInfo] = useState<boolean>(false);
+  const [companyDraft, setCompanyDraft] = useState<CompanyConfig>(loadStoredCompanyConfig);
   const [selectedItemId, setSelectedItemId] = useState<string>(() => loadStoredPrices()[0]?.id ?? '');
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
@@ -167,6 +201,12 @@ export default function App() {
       setSelectedItemId(prices[0].id);
     }
   }, [prices, selectedItemId]);
+
+  useEffect(() => {
+    if (!isAdminUnlocked) {
+      setIsEditingCompanyInfo(false);
+    }
+  }, [isAdminUnlocked]);
 
   useEffect(() => {
     const currentUrl = window.location.origin + window.location.pathname;
@@ -261,6 +301,38 @@ export default function App() {
       setIsAdminModalOpen(true);
     }
   };
+
+  const handleStartEditCompanyInfo = () => {
+    setCompanyDraft(companyConfig);
+    setIsEditingCompanyInfo(true);
+  };
+
+  const handleCancelEditCompanyInfo = () => {
+    setCompanyDraft(companyConfig);
+    setIsEditingCompanyInfo(false);
+  };
+
+  const handleSaveCompanyInfo = (e: React.FormEvent) => {
+    e.preventDefault();
+    const updated: CompanyConfig = {
+      ...companyConfig,
+      phone: companyDraft.phone.trim() || COMPANY_CONFIG.phone,
+      email: companyDraft.email.trim() || COMPANY_CONFIG.email,
+      blog: companyDraft.blog.trim() || COMPANY_CONFIG.blog,
+      warehouse: companyDraft.warehouse.trim() || COMPANY_CONFIG.warehouse,
+      office: companyDraft.office.trim() || COMPANY_CONFIG.office,
+    };
+    setCompanyConfig(updated);
+    setIsEditingCompanyInfo(false);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.companyConfig, JSON.stringify(updated));
+      showToast('회사 연락처 및 위치 정보가 저장되었습니다.');
+    } catch {
+      showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.');
+    }
+  };
+
+  const isBlogExternalUrl = /^https?:\/\//i.test(companyConfig.blog.trim());
 
   return (
     <div className="min-h-screen bg-white text-[#0F172A]">
@@ -363,7 +435,7 @@ export default function App() {
                   </button>
 
                   <a
-                    href={`tel:${COMPANY_CONFIG.phone}`}
+                    href={`tel:${companyConfig.phone}`}
                     className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-6 text-sm font-semibold text-[#0F172A] hover:border-[#0F172A] hover:bg-white transition-colors whitespace-nowrap sm:w-auto sm:min-w-[176px]"
                   >
                     <Phone className="h-4 w-4 shrink-0 text-[#1E3A8A]" aria-hidden="true" />
@@ -415,7 +487,7 @@ export default function App() {
           prices={prices}
           selectedItemId={selectedItemId}
           onSelectItem={setSelectedItemId}
-          companyConfig={COMPANY_CONFIG}
+          companyConfig={companyConfig}
           onShowToast={showToast}
         />
 
@@ -434,21 +506,167 @@ export default function App() {
       <footer className="border-t border-[#CBD5E1] bg-[#F8FAFC] pt-10 pb-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="space-y-2 text-xs leading-relaxed text-[#475569] sm:text-sm">
-            <p className="font-bold text-[#0F172A]">{COMPANY_CONFIG.companyName}</p>
-            <p className="break-words">
-              전화 {COMPANY_CONFIG.phone} (예시) <span className="mx-1.5 text-[#CBD5E1]">|</span> 이메일{' '}
-              {COMPANY_CONFIG.email} (예시)
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold text-[#0F172A]">{companyConfig.companyName}</p>
+              {isAdminUnlocked && !isEditingCompanyInfo && (
+                <button
+                  type="button"
+                  onClick={handleStartEditCompanyInfo}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#1E3A8A]/40 bg-white px-3 text-xs font-semibold text-[#1E3A8A] hover:bg-[#1E3A8A] hover:text-white transition-colors"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>업체 정보 수정</span>
+                </button>
+              )}
+            </div>
+
+            {isAdminUnlocked && isEditingCompanyInfo ? (
+              <form
+                onSubmit={handleSaveCompanyInfo}
+                className="mt-3 rounded-xl border border-[#1E3A8A]/30 bg-white p-4 shadow-xs"
+              >
+                <p className="mb-3 text-xs font-bold text-[#0F172A] sm:text-sm">
+                  관리자 전용 푸터 정보 수정
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="footer-edit-phone"
+                      className="mb-1 block text-xs font-semibold text-[#475569]"
+                    >
+                      전화
+                    </label>
+                    <input
+                      id="footer-edit-phone"
+                      type="text"
+                      value={companyDraft.phone}
+                      onChange={(e) =>
+                        setCompanyDraft((prev) => ({...prev, phone: e.target.value}))
+                      }
+                      placeholder="예: 010-1234-5678"
+                      className="min-h-[40px] w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="footer-edit-email"
+                      className="mb-1 block text-xs font-semibold text-[#475569]"
+                    >
+                      이메일
+                    </label>
+                    <input
+                      id="footer-edit-email"
+                      type="text"
+                      value={companyDraft.email}
+                      onChange={(e) =>
+                        setCompanyDraft((prev) => ({...prev, email: e.target.value}))
+                      }
+                      placeholder="예: contact@tmc.co.kr"
+                      className="min-h-[40px] w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="footer-edit-blog"
+                      className="mb-1 block text-xs font-semibold text-[#475569]"
+                    >
+                      블로그
+                    </label>
+                    <input
+                      id="footer-edit-blog"
+                      type="text"
+                      value={companyDraft.blog}
+                      onChange={(e) =>
+                        setCompanyDraft((prev) => ({...prev, blog: e.target.value}))
+                      }
+                      placeholder="예: https://blog.naver.com/..."
+                      className="min-h-[40px] w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="footer-edit-warehouse"
+                      className="mb-1 block text-xs font-semibold text-[#475569]"
+                    >
+                      창고
+                    </label>
+                    <input
+                      id="footer-edit-warehouse"
+                      type="text"
+                      value={companyDraft.warehouse}
+                      onChange={(e) =>
+                        setCompanyDraft((prev) => ({...prev, warehouse: e.target.value}))
+                      }
+                      placeholder="예: 경기도 화성시 OO로 123"
+                      className="min-h-[40px] w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="footer-edit-office"
+                      className="mb-1 block text-xs font-semibold text-[#475569]"
+                    >
+                      사무실
+                    </label>
+                    <input
+                      id="footer-edit-office"
+                      type="text"
+                      value={companyDraft.office}
+                      onChange={(e) =>
+                        setCompanyDraft((prev) => ({...prev, office: e.target.value}))
+                      }
+                      placeholder="예: 경기도 안산시 OO로 456"
+                      className="min-h-[40px] w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none sm:text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCancelEditCompanyInfo}
+                    className="min-h-[40px] rounded-lg border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] sm:text-sm"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    className="min-h-[40px] rounded-lg bg-[#0F172A] px-4 text-xs font-semibold text-white hover:bg-[#1E3A8A] sm:text-sm"
+                  >
+                    저장
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <p className="break-words">
+                  전화 {companyConfig.phone} <span className="mx-1.5 text-[#CBD5E1]">|</span> 이메일{' '}
+                  {companyConfig.email} <span className="mx-1.5 text-[#CBD5E1]">|</span> 블로그{' '}
+                  {isBlogExternalUrl ? (
+                    <a
+                      href={companyConfig.blog}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-[#1E3A8A] underline-offset-2 hover:underline"
+                    >
+                      {companyConfig.blog}
+                    </a>
+                  ) : (
+                    companyConfig.blog
+                  )}
+                </p>
+                <p className="break-words">
+                  창고 {companyConfig.warehouse} <span className="mx-1.5 text-[#CBD5E1]">|</span>{' '}
+                  사무실 {companyConfig.office}
+                </p>
+              </>
+            )}
+
             <p className="text-xs text-[#64748B]">
               본 페이지는 매입 단가 및 실적 안내 전용이며, 문의업체의 정보는 일절 수집하거나 공개하지 않습니다.
             </p>
           </div>
 
-          <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#CBD5E1] pt-5">
-            <span className="hidden w-20 sm:inline-block" aria-hidden="true" />
-            <p className="text-center text-xs font-semibold text-[#64748B]">
-              연습용 예시 페이지
-            </p>
+          <div className="mt-6 flex items-center justify-end border-t border-[#CBD5E1] pt-5">
             <button
               type="button"
               onClick={handleAdminButtonClick}
@@ -482,7 +700,7 @@ export default function App() {
             예상 견적 확인
           </button>
           <a
-            href={`tel:${COMPANY_CONFIG.phone}`}
+            href={`tel:${companyConfig.phone}`}
             className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 text-xs font-semibold text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap sm:text-sm"
           >
             <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />

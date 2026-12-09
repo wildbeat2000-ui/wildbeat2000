@@ -22,4 +22,7 @@ export interface CompanyConfig {
   phone: string;
   email: string;
   kakaoUrl: string;
+  blog: string;
+  warehouse: string;
+  office: string;
 }
