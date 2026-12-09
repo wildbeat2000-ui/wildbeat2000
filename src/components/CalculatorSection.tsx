@@ -1,13 +1,20 @@
 import React, {useState} from 'react';
-import {Copy, Lock, Mail, MessageCircle, MessageSquare, Phone, RotateCcw} from 'lucide-react';
+import {Copy, Lock, Mail, MessageCircle, RotateCcw} from 'lucide-react';
 import {CompanyConfig, ScrapPriceItem} from '../types';
 import {formatNumber} from '../utils/format';
+import {ContactActionCards} from './ContactActionCards';
 
 interface CalculatorSectionProps {
   prices: ScrapPriceItem[];
   selectedItemId: string;
   onSelectItem: (id: string) => void;
   companyConfig: CompanyConfig;
+  isAdminUnlocked: boolean;
+  onUpdatePhoneNumbers: (next: {
+    callPhone: string;
+    smsPhone: string;
+    sameAsCall: boolean;
+  }) => void;
   onShowToast: (message: string) => void;
 }
 
@@ -16,6 +23,8 @@ export const CalculatorSection: React.FC<CalculatorSectionProps> = ({
   selectedItemId,
   onSelectItem,
   companyConfig,
+  isAdminUnlocked,
+  onUpdatePhoneNumbers,
   onShowToast,
 }) => {
   const [weightInput, setWeightInput] = useState<string>('');
@@ -93,18 +102,6 @@ export const CalculatorSection: React.FC<CalculatorSectionProps> = ({
       }
     }
   };
-
-  const handleProtectedDispatchClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!validateBeforeDispatch()) {
-      e.preventDefault();
-    }
-  };
-
-  const smsHref = `sms:${companyConfig.phone}?body=${encodeURIComponent(quoteSummaryText)}`;
-  const mailSubject = `[T.M.C 견적문의] ${selectedItem ? selectedItem.name : ''} ${formattedWeight}kg`;
-  const mailHref = `mailto:${companyConfig.email}?subject=${encodeURIComponent(
-    mailSubject
-  )}&body=${encodeURIComponent(quoteSummaryText)}`;
 
   return (
     <section id="calculator" className="scroll-mt-20 border-y border-[#CBD5E1]/70 bg-[#F8FAFC] py-10 sm:py-14">
@@ -281,40 +278,35 @@ export const CalculatorSection: React.FC<CalculatorSectionProps> = ({
                 <span>계산 결과 복사하기</span>
               </button>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <a
-                  href={`tel:${companyConfig.phone}`}
-                  className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:border-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap sm:text-sm"
-                >
-                  <Phone className="h-4 w-4 shrink-0 text-[#1E3A8A]" aria-hidden="true" />
-                  <span>전화 상담 연결</span>
-                </a>
+              <ContactActionCards
+                callPhone={companyConfig.phone}
+                smsPhone={companyConfig.smsPhone}
+                sameAsCallPhone={companyConfig.sameAsCallPhone}
+                quoteSummaryText={quoteSummaryText}
+                hasQuoteSummary={isValidQuantity}
+                isAdmin={isAdminUnlocked}
+                onSavePhoneNumbers={onUpdatePhoneNumbers}
+                onShowToast={onShowToast}
+              />
 
+              <div className="grid grid-cols-2 gap-3">
                 <a
-                  href={smsHref}
-                  onClick={handleProtectedDispatchClick}
-                  className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:border-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap sm:text-sm"
+                  href="https://docs.google.com/forms/d/e/1FAIpQLSfyUySTgnJ4UYtzqnA_KGL0-z8pw2EtfVa61mBnk_vhZSIv9A/viewform?usp=dialog"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-[#1e293b] hover:border-[#1e293b] hover:bg-slate-50 transition-colors whitespace-nowrap sm:text-sm"
                 >
-                  <MessageSquare className="h-4 w-4 shrink-0 text-[#1E3A8A]" aria-hidden="true" />
-                  <span>문자 보내기</span>
-                </a>
-
-                <a
-                  href={mailHref}
-                  onClick={handleProtectedDispatchClick}
-                  className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:border-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap sm:text-sm"
-                >
-                  <Mail className="h-4 w-4 shrink-0 text-[#1E3A8A]" aria-hidden="true" />
+                  <Mail className="h-4 w-4 shrink-0 text-[#1e293b]" aria-hidden="true" />
                   <span>이메일 견적서 발송</span>
                 </a>
 
                 <a
-                  href={companyConfig.kakaoUrl}
+                  href="https://open.kakao.com/o/swab6qrf"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:border-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap sm:text-sm"
+                  className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-[#1e293b] hover:border-[#1e293b] hover:bg-slate-50 transition-colors whitespace-nowrap sm:text-sm"
                 >
-                  <MessageCircle className="h-4 w-4 shrink-0 text-[#1E3A8A]" aria-hidden="true" />
+                  <MessageCircle className="h-4 w-4 shrink-0 text-[#1e293b]" aria-hidden="true" />
                   <span>카카오톡 문의</span>
                 </a>
               </div>

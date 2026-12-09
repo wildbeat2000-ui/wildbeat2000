@@ -20,6 +20,8 @@ export interface GalleryRecordItem {
 export interface CompanyConfig {
   companyName: string;
   phone: string;
+  smsPhone: string;
+  sameAsCallPhone: boolean;
   email: string;
   kakaoUrl: string;
   blog: string;

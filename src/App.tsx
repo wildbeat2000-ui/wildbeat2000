@@ -56,8 +56,10 @@ export const DEFAULT_SCRAP_PRICES: ScrapPriceItem[] = [
 export const COMPANY_CONFIG: CompanyConfig = {
   companyName: 'T.M.C(보물금속)',
   phone: '[입력 필요: 영업팀장 전화번호]',
+  smsPhone: '[입력 필요: 영업팀장 전화번호]',
+  sameAsCallPhone: true,
   email: '[입력 필요: 영업팀장 이메일]',
-  kakaoUrl: '[입력 필요: 카카오톡 문의 링크]',
+  kakaoUrl: 'https://open.kakao.com/o/swab6qrf',
   blog: '[입력 필요: 공식 블로그 주소]',
   warehouse: '[입력 필요: 창고 주소]',
   office: '[입력 필요: 사무실 주소]',
@@ -152,12 +154,22 @@ function loadStoredCompanyConfig(): CompanyConfig {
     if (!raw) return COMPANY_CONFIG;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
+      const phone = typeof parsed.phone === 'string' ? parsed.phone : COMPANY_CONFIG.phone;
+      const sameAsCallPhone =
+        typeof parsed.sameAsCallPhone === 'boolean' ? parsed.sameAsCallPhone : true;
+      const smsPhone = sameAsCallPhone
+        ? phone
+        : typeof parsed.smsPhone === 'string' && parsed.smsPhone.trim()
+          ? parsed.smsPhone
+          : phone;
       return {
         companyName:
           typeof parsed.companyName === 'string' && parsed.companyName.trim()
             ? parsed.companyName
             : COMPANY_CONFIG.companyName,
-        phone: typeof parsed.phone === 'string' ? parsed.phone : COMPANY_CONFIG.phone,
+        phone,
+        smsPhone,
+        sameAsCallPhone,
         email: typeof parsed.email === 'string' ? parsed.email : COMPANY_CONFIG.email,
         kakaoUrl:
           typeof parsed.kakaoUrl === 'string' ? parsed.kakaoUrl : COMPANY_CONFIG.kakaoUrl,
@@ -314,9 +326,11 @@ export default function App() {
 
   const handleSaveCompanyInfo = (e: React.FormEvent) => {
     e.preventDefault();
+    const nextPhone = companyDraft.phone.trim() || COMPANY_CONFIG.phone;
     const updated: CompanyConfig = {
       ...companyConfig,
-      phone: companyDraft.phone.trim() || COMPANY_CONFIG.phone,
+      phone: nextPhone,
+      smsPhone: companyConfig.sameAsCallPhone ? nextPhone : companyConfig.smsPhone,
       email: companyDraft.email.trim() || COMPANY_CONFIG.email,
       blog: companyDraft.blog.trim() || COMPANY_CONFIG.blog,
       warehouse: companyDraft.warehouse.trim() || COMPANY_CONFIG.warehouse,
@@ -327,6 +341,30 @@ export default function App() {
     try {
       window.localStorage.setItem(STORAGE_KEYS.companyConfig, JSON.stringify(updated));
       showToast('회사 연락처 및 위치 정보가 저장되었습니다.');
+    } catch {
+      showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.');
+    }
+  };
+
+  const handleUpdatePhoneNumbers = (next: {
+    callPhone: string;
+    smsPhone: string;
+    sameAsCall: boolean;
+  }) => {
+    const resolvedCallPhone = next.callPhone.trim() || COMPANY_CONFIG.phone;
+    const resolvedSmsPhone = next.sameAsCall
+      ? resolvedCallPhone
+      : next.smsPhone.trim() || resolvedCallPhone;
+    const updated: CompanyConfig = {
+      ...companyConfig,
+      phone: resolvedCallPhone,
+      smsPhone: resolvedSmsPhone,
+      sameAsCallPhone: next.sameAsCall,
+    };
+    setCompanyConfig(updated);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.companyConfig, JSON.stringify(updated));
+      showToast('상담 전화 및 문자 번호가 저장되었습니다.');
     } catch {
       showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.');
     }
@@ -488,6 +526,8 @@ export default function App() {
           selectedItemId={selectedItemId}
           onSelectItem={setSelectedItemId}
           companyConfig={companyConfig}
+          isAdminUnlocked={isAdminUnlocked}
+          onUpdatePhoneNumbers={handleUpdatePhoneNumbers}
           onShowToast={showToast}
         />
 
