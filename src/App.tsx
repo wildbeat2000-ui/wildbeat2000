@@ -503,10 +503,10 @@ export default function App() {
             className="flex items-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] rounded"
           >
             <img
-              src="/assets/aistudio/_____3aac2a37.jpg"
+              src="/assets/aistudio/tmc_header_logo.png"
               alt="T.M.C Treasure Metal Company"
               referrerPolicy="no-referrer"
-              className="h-9 w-auto max-w-[128px] object-contain mix-blend-multiply sm:h-11 sm:max-w-[160px]"
+              className="h-7 w-auto max-w-[128px] bg-transparent object-contain sm:h-8 sm:max-w-[160px]"
             />
           </a>
 
