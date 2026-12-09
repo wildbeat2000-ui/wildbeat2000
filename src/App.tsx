@@ -1,7 +1,8 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {ArrowDown, Building2, CheckCircle2, Lock, Pencil, Phone, Unlock} from 'lucide-react';
+import {ArrowDown, Building2, CheckCircle2, Lock, Pencil, Unlock} from 'lucide-react';
 import {AdminPasscodeModal} from './components/AdminPasscodeModal';
 import {CalculatorSection} from './components/CalculatorSection';
+import {CallFlipButton} from './components/CallFlipButton';
 import {GallerySection} from './components/GallerySection';
 import {PriceTableSection} from './components/PriceTableSection';
 import {CompanyConfig, GalleryRecordItem, ScrapPriceItem} from './types';
@@ -472,13 +473,11 @@ export default function App() {
                     <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </button>
 
-                  <a
-                    href={`tel:${companyConfig.phone}`}
-                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-6 text-sm font-semibold text-[#0F172A] hover:border-[#0F172A] hover:bg-white transition-colors whitespace-nowrap sm:w-auto sm:min-w-[176px]"
-                  >
-                    <Phone className="h-4 w-4 shrink-0 text-[#1E3A8A]" aria-hidden="true" />
-                    <span>전화 상담 연결</span>
-                  </a>
+                  <CallFlipButton
+                    callPhone={companyConfig.phone}
+                    variant="hero"
+                    onShowToast={showToast}
+                  />
                 </div>
               </div>
 
@@ -739,13 +738,11 @@ export default function App() {
           >
             예상 견적 확인
           </button>
-          <a
-            href={`tel:${companyConfig.phone}`}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 text-xs font-semibold text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap sm:text-sm"
-          >
-            <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>전화 상담 연결</span>
-          </a>
+          <CallFlipButton
+            callPhone={companyConfig.phone}
+            variant="sticky"
+            onShowToast={showToast}
+          />
         </div>
       </div>
 
