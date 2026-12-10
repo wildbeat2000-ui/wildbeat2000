@@ -231,7 +231,7 @@ export default function App() {
 
   useEffect(() => {
     const currentUrl = window.location.origin + window.location.pathname;
-    const ogImageUrl = `${window.location.origin}/og-image.jpg`;
+    const ogImageUrl = `${window.location.origin}/assets/aistudio/Gemini_Generated_Image_gac3pngac3pngac3_ff9abbd7.png`;
 
     const setMetaTag = (attr: 'property' | 'name', key: string, value: string) => {
       let tag = document.querySelector(`meta[${attr}="${key}"]`);
