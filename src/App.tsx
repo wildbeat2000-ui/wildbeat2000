@@ -436,13 +436,13 @@ export default function App() {
       <header className="sticky top-0 z-30 border-b border-[#CBD5E1] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-8 sm:px-6">
           <a
-            href="#top"
+            href="/"
             onClick={(e) => {
               e.preventDefault();
-              window.scrollTo({top: 0, behavior: 'smooth'});
+              window.location.reload();
             }}
-            aria-label="T.M.C(보물금속) 페이지 맨 위로 이동"
-            className="flex items-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] rounded"
+            aria-label="T.M.C(보물금속) 페이지 새로고침"
+            className="flex cursor-pointer items-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] rounded"
           >
             <img
               src="/assets/aistudio/tmc_header_logo.png"
@@ -507,6 +507,55 @@ export default function App() {
             </span>
           </div>
         </div>
+
+        {/* 모바일 전용 상단 섹션 이동 버튼 바 */}
+        <nav
+          aria-label="모바일 섹션 이동 메뉴"
+          className="border-t border-[#CBD5E1]/70 bg-[#F8FAFC]/95 md:hidden"
+        >
+          <div className="mx-auto grid max-w-6xl grid-cols-4 divide-x divide-[#CBD5E1]/70 px-2">
+            <a
+              href="#price-table"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('price-table');
+              }}
+              className="flex min-h-[40px] items-center justify-center px-1 text-center text-[11px] font-semibold text-[#334155] transition-colors hover:bg-white hover:text-[#1E3A8A] active:bg-white whitespace-nowrap"
+            >
+              매입 단가표
+            </a>
+            <a
+              href="#calculator"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('calculator');
+              }}
+              className="flex min-h-[40px] items-center justify-center px-1 text-center text-[11px] font-semibold text-[#334155] transition-colors hover:bg-white hover:text-[#1E3A8A] active:bg-white whitespace-nowrap"
+            >
+              견적 계산기
+            </a>
+            <a
+              href="#gallery"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('gallery');
+              }}
+              className="flex min-h-[40px] items-center justify-center px-1 text-center text-[11px] font-semibold text-[#334155] transition-colors hover:bg-white hover:text-[#1E3A8A] active:bg-white whitespace-nowrap"
+            >
+              수거 실적
+            </a>
+            <a
+              href="#market-news"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('market-news');
+              }}
+              className="flex min-h-[40px] items-center justify-center px-1 text-center text-[11px] font-semibold text-[#334155] transition-colors hover:bg-white hover:text-[#1E3A8A] active:bg-white whitespace-nowrap"
+            >
+              스크랩뉴스
+            </a>
+          </div>
+        </nav>
       </header>
 
       <main id="top">
