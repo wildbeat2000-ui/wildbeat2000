@@ -148,7 +148,6 @@ export const MarketNewsSection: React.FC<MarketNewsSectionProps> = ({
       if (readingItem?.id === editingItemId) {
         setReadingItem(updatedItem);
       }
-      onShowToast('시황 브리핑이 수정되었습니다.');
     } else {
       const newItem: MarketNewsItem = {
         id: `news-${Date.now()}`,
@@ -159,7 +158,6 @@ export const MarketNewsSection: React.FC<MarketNewsSectionProps> = ({
       };
       onAddItem(newItem);
       setStartIndex(0);
-      onShowToast('일일 시황 브리핑이 등록되었습니다.');
     }
 
     setIsFormModalOpen(false);
@@ -173,7 +171,6 @@ export const MarketNewsSection: React.FC<MarketNewsSectionProps> = ({
       setReadingItem(null);
     }
     onDeleteItem(deletingItem.id);
-    onShowToast('시황 브리핑이 삭제되었습니다.');
     setDeletingItem(null);
   };
 

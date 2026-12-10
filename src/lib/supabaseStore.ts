@@ -11,9 +11,15 @@ const SITE_DATA_TABLE = 'tmc_site_data';
 
 const ROW_IDS = {
   prices: 'prices',
-  gallery: 'gallery',
-  marketNews: 'market_news',
-  companyConfig: 'company_config',
+  contacts: 'contacts',
+  portfolio: 'portfolio',
+  news: 'news',
+} as const;
+
+const LEGACY_ROW_IDS = {
+  contacts: 'company_config',
+  portfolio: 'gallery',
+  news: 'market_news',
 } as const;
 
 interface SiteDataRow {
@@ -25,9 +31,9 @@ interface SiteDataRow {
 export interface RemoteSiteData {
   prices: ScrapPriceItem[] | null;
   pricesUpdatedAt: string | null;
+  companyConfig: CompanyConfig | null;
   galleryItems: GalleryRecordItem[] | null;
   marketNews: MarketNewsItem[] | null;
-  companyConfig: CompanyConfig | null;
 }
 
 export interface SupabaseSyncResult {
@@ -86,8 +92,8 @@ function sanitizeExternalOrTextValue(value: string, fallback: string): string {
   return trimmed;
 }
 
-function sanitizeScrapPrices(rawItems: unknown): ScrapPriceItem[] | null {
-  if (!Array.isArray(rawItems) || rawItems.length === 0) return null;
+function sanitizeScrapPrices(rawItems: unknown): ScrapPriceItem[] {
+  if (!Array.isArray(rawItems)) return [];
   return rawItems
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((item) => ({
@@ -105,9 +111,9 @@ function sanitizeScrapPrices(rawItems: unknown): ScrapPriceItem[] | null {
     .filter((item) => Boolean(item.id));
 }
 
-function sanitizeGalleryItems(rawItems: unknown): GalleryRecordItem[] | null {
-  if (!Array.isArray(rawItems) || rawItems.length === 0) return null;
-  const mapped = rawItems
+function sanitizeGalleryItems(rawItems: unknown): GalleryRecordItem[] {
+  if (!Array.isArray(rawItems)) return [];
+  return rawItems
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((item) => ({
       id: String(item.id ?? ''),
@@ -116,12 +122,11 @@ function sanitizeGalleryItems(rawItems: unknown): GalleryRecordItem[] | null {
       isDefault: Boolean(item.isDefault),
     }))
     .filter((item) => Boolean(item.id && item.imageUrl));
-  return mapped.length > 0 ? mapped : null;
 }
 
-function sanitizeMarketNews(rawItems: unknown): MarketNewsItem[] | null {
-  if (!Array.isArray(rawItems) || rawItems.length === 0) return null;
-  const mapped = rawItems
+function sanitizeMarketNews(rawItems: unknown): MarketNewsItem[] {
+  if (!Array.isArray(rawItems)) return [];
+  return rawItems
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((item) => ({
       id: String(item.id ?? ''),
@@ -132,7 +137,6 @@ function sanitizeMarketNews(rawItems: unknown): MarketNewsItem[] | null {
       isSample: Boolean(item.isSample),
     }))
     .filter((item) => Boolean(item.id && item.title));
-  return mapped.length > 0 ? mapped : null;
 }
 
 function sanitizeCompanyConfig(
@@ -181,10 +185,20 @@ export async function fetchAllSiteDataFromSupabase(
   }
 
   try {
+    const queryIds = [
+      ROW_IDS.prices,
+      ROW_IDS.contacts,
+      ROW_IDS.portfolio,
+      ROW_IDS.news,
+      LEGACY_ROW_IDS.contacts,
+      LEGACY_ROW_IDS.portfolio,
+      LEGACY_ROW_IDS.news,
+    ];
+
     const {data, error} = await supabase
       .from(SITE_DATA_TABLE)
       .select('id,data,updated_at')
-      .in('id', Object.values(ROW_IDS));
+      .in('id', queryIds);
 
     if (error || !Array.isArray(data)) {
       return null;
@@ -198,29 +212,37 @@ export async function fetchAllSiteDataFromSupabase(
     }
 
     const pricesPayload = rowMap.get(ROW_IDS.prices);
-    const prices = pricesPayload ? sanitizeScrapPrices(pricesPayload.items) : null;
+    const parsedPrices = pricesPayload ? sanitizeScrapPrices(pricesPayload.items) : [];
+    const prices = pricesPayload && parsedPrices.length > 0 ? parsedPrices : null;
     const pricesUpdatedAt =
       pricesPayload && typeof pricesPayload.updatedAt === 'string' && pricesPayload.updatedAt.trim()
         ? pricesPayload.updatedAt
         : null;
 
-    const galleryPayload = rowMap.get(ROW_IDS.gallery);
-    const galleryItems = galleryPayload ? sanitizeGalleryItems(galleryPayload.items) : null;
-
-    const newsPayload = rowMap.get(ROW_IDS.marketNews);
-    const marketNews = newsPayload ? sanitizeMarketNews(newsPayload.items) : null;
-
-    const companyPayload = rowMap.get(ROW_IDS.companyConfig);
-    const companyConfig = companyPayload
-      ? sanitizeCompanyConfig(companyPayload, defaultCompanyConfig)
+    const contactsPayload = rowMap.get(ROW_IDS.contacts) ?? rowMap.get(LEGACY_ROW_IDS.contacts);
+    const companyConfig = contactsPayload
+      ? sanitizeCompanyConfig(contactsPayload, defaultCompanyConfig)
       : null;
+
+    const portfolioPayload =
+      rowMap.get(ROW_IDS.portfolio) ?? rowMap.get(LEGACY_ROW_IDS.portfolio);
+    const galleryItems =
+      portfolioPayload && Array.isArray(portfolioPayload.items)
+        ? sanitizeGalleryItems(portfolioPayload.items)
+        : null;
+
+    const newsPayload = rowMap.get(ROW_IDS.news) ?? rowMap.get(LEGACY_ROW_IDS.news);
+    const marketNews =
+      newsPayload && Array.isArray(newsPayload.items)
+        ? sanitizeMarketNews(newsPayload.items)
+        : null;
 
     return {
       prices,
       pricesUpdatedAt,
+      companyConfig,
       galleryItems,
       marketNews,
-      companyConfig,
     };
   } catch {
     return null;
@@ -264,44 +286,20 @@ async function upsertSiteDataRow(
 
 export async function syncScrapPricesToSupabase(
   prices: ScrapPriceItem[],
-  companyConfig: CompanyConfig,
   updatedAt: string
 ): Promise<SupabaseSyncResult> {
-  const sanitized = sanitizeScrapPrices(prices) ?? [];
-  const pricesRes = await upsertSiteDataRow(ROW_IDS.prices, {
+  const sanitized = sanitizeScrapPrices(prices);
+  return upsertSiteDataRow(ROW_IDS.prices, {
     items: sanitized,
     updatedAt: String(updatedAt),
   });
-  if (!pricesRes.ok) {
-    return pricesRes;
-  }
-  return syncCompanyConfigToSupabase(companyConfig);
 }
 
-export async function syncGalleryToSupabase(
-  items: GalleryRecordItem[]
-): Promise<SupabaseSyncResult> {
-  const sanitized = sanitizeGalleryItems(items) ?? [];
-  return upsertSiteDataRow(ROW_IDS.gallery, {
-    items: sanitized,
-  });
-}
-
-export async function syncMarketNewsToSupabase(
-  items: MarketNewsItem[]
-): Promise<SupabaseSyncResult> {
-  const sanitized = sanitizeMarketNews(items) ?? [];
-  return upsertSiteDataRow(ROW_IDS.marketNews, {
-    items: sanitized,
-  });
-}
-
-export async function syncCompanyConfigToSupabase(
-  config: CompanyConfig,
-  _pricesUpdatedAt?: string
+export async function syncContactsToSupabase(
+  config: CompanyConfig
 ): Promise<SupabaseSyncResult> {
   const sanitized = sanitizeCompanyConfig(config, config) ?? config;
-  return upsertSiteDataRow(ROW_IDS.companyConfig, {
+  return upsertSiteDataRow(ROW_IDS.contacts, {
     companyName: sanitized.companyName,
     phone: sanitized.phone,
     smsPhone: sanitized.smsPhone,
@@ -311,5 +309,23 @@ export async function syncCompanyConfigToSupabase(
     blog: sanitized.blog,
     warehouse: sanitized.warehouse,
     office: sanitized.office,
+  });
+}
+
+export async function syncPortfolioToSupabase(
+  items: GalleryRecordItem[]
+): Promise<SupabaseSyncResult> {
+  const sanitized = sanitizeGalleryItems(items);
+  return upsertSiteDataRow(ROW_IDS.portfolio, {
+    items: sanitized,
+  });
+}
+
+export async function syncNewsToSupabase(
+  items: MarketNewsItem[]
+): Promise<SupabaseSyncResult> {
+  const sanitized = sanitizeMarketNews(items);
+  return upsertSiteDataRow(ROW_IDS.news, {
+    items: sanitized,
   });
 }

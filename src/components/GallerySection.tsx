@@ -165,7 +165,7 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
     setIsProcessing(true);
     setErrorMsg('');
     try {
-      const dataUrl = await compressImageFileToDataUrl(selectedFile);
+      const dataUrl = await compressImageFileToDataUrl(selectedFile, 800, 0.7);
       onAddItem({
         id: `gallery-${Date.now()}`,
         imageUrl: dataUrl,
@@ -177,7 +177,6 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
-      onShowToast('현장 실적 사진이 갤러리에 등록되었습니다.');
     } catch {
       setErrorMsg('이미지 처리 중 오류가 발생했습니다. 다른 사진을 선택해 주세요.');
     } finally {
@@ -235,7 +234,7 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
     try {
       let nextImageUrl = editingItem.imageUrl;
       if (editFile) {
-        nextImageUrl = await compressImageFileToDataUrl(editFile);
+        nextImageUrl = await compressImageFileToDataUrl(editFile, 800, 0.7);
         setBrokenImageIds((prev) => {
           const next = {...prev};
           delete next[editingItem.id];

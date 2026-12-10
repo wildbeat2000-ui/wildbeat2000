@@ -111,7 +111,6 @@ export const PriceTableSection: React.FC<PriceTableSectionProps> = ({
       isExample: false,
     }));
     onSavePrices(sanitized);
-    onShowToast('공지 단가 및 최종 공지 시각이 저장되었습니다.');
   };
 
   const formatPriceCell = (item: ScrapPriceItem): string => {

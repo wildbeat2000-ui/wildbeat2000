@@ -18,9 +18,9 @@ import {PriceTableSection} from './components/PriceTableSection';
 import {
   fetchAllSiteDataFromSupabase,
   SupabaseSyncResult,
-  syncCompanyConfigToSupabase,
-  syncGalleryToSupabase,
-  syncMarketNewsToSupabase,
+  syncContactsToSupabase,
+  syncNewsToSupabase,
+  syncPortfolioToSupabase,
   syncScrapPricesToSupabase,
 } from './lib/supabaseStore';
 import {CompanyConfig, GalleryRecordItem, MarketNewsItem, ScrapPriceItem} from './types';
@@ -166,134 +166,25 @@ export const DEFAULT_MARKET_NEWS: MarketNewsItem[] = [
 
 const HERO_IMAGE_PATH = '/assets/aistudio/Gemini_Generated_Image_vjc73uvjc73uvjc7_51d00611.png';
 
-const STORAGE_KEYS = {
-  prices: 'tmc_scrap_prices_v1',
-  updatedAt: 'tmc_scrap_updated_at_v1',
-  gallery: 'tmc_gallery_items_v1',
-  companyConfig: 'tmc_company_config_v1',
-  marketNews: 'tmc_market_news_v1',
-};
-
-function normalizeCategory(category: unknown): ScrapPriceItem['category'] {
-  if (category === '합금 / 특수금속' || category === '특수금속') {
-    return '합금 / 특수금속';
-  }
-  if (category === '고철 / 기타 스크랩' || category === '철스크랩') {
-    return '고철 / 기타 스크랩';
-  }
-  return '비철스크랩';
-}
-
-function loadStoredPrices(): ScrapPriceItem[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.prices);
-    if (!raw) return DEFAULT_SCRAP_PRICES;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed.map((item) => ({
-        ...item,
-        category: normalizeCategory(item.category),
-      }));
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return DEFAULT_SCRAP_PRICES;
-}
-
-function loadStoredUpdatedAt(): string {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.updatedAt);
-    if (raw) return raw;
-  } catch {
-    // ignore storage errors
-  }
-  return formatTimestamp(new Date());
-}
-
-function loadStoredGallery(): GalleryRecordItem[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.gallery);
-    if (!raw) return DEFAULT_GALLERY_ITEMS;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return DEFAULT_GALLERY_ITEMS;
-}
-
-function loadStoredCompanyConfig(): CompanyConfig {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.companyConfig);
-    if (!raw) return COMPANY_CONFIG;
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') {
-      const phone = typeof parsed.phone === 'string' ? parsed.phone : COMPANY_CONFIG.phone;
-      const sameAsCallPhone =
-        typeof parsed.sameAsCallPhone === 'boolean' ? parsed.sameAsCallPhone : true;
-      const smsPhone = sameAsCallPhone
-        ? phone
-        : typeof parsed.smsPhone === 'string' && parsed.smsPhone.trim()
-          ? parsed.smsPhone
-          : phone;
-      return {
-        companyName:
-          typeof parsed.companyName === 'string' && parsed.companyName.trim()
-            ? parsed.companyName
-            : COMPANY_CONFIG.companyName,
-        phone,
-        smsPhone,
-        sameAsCallPhone,
-        email: typeof parsed.email === 'string' ? parsed.email : COMPANY_CONFIG.email,
-        kakaoUrl:
-          typeof parsed.kakaoUrl === 'string' ? parsed.kakaoUrl : COMPANY_CONFIG.kakaoUrl,
-        blog: typeof parsed.blog === 'string' ? parsed.blog : COMPANY_CONFIG.blog,
-        warehouse:
-          typeof parsed.warehouse === 'string' ? parsed.warehouse : COMPANY_CONFIG.warehouse,
-        office: typeof parsed.office === 'string' ? parsed.office : COMPANY_CONFIG.office,
-      };
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return COMPANY_CONFIG;
-}
-
-function loadStoredMarketNews(): MarketNewsItem[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.marketNews);
-    if (!raw) return DEFAULT_MARKET_NEWS;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      if (parsed.length === 3 && parsed.every((item) => item?.isSample)) {
-        return DEFAULT_MARKET_NEWS;
-      }
-      return parsed.map((item) => {
-        if (item?.isSample) {
-          const localizedSample = DEFAULT_MARKET_NEWS.find((s) => s.id === item.id);
-          if (localizedSample) return localizedSample;
-        }
-        return item;
-      });
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return DEFAULT_MARKET_NEWS;
-}
+const LEGACY_STORAGE_KEYS = [
+  'tmc_scrap_prices_v1',
+  'tmc_scrap_updated_at_v1',
+  'tmc_gallery_items_v1',
+  'tmc_company_config_v1',
+  'tmc_market_news_v1',
+];
 
 export default function App() {
-  const [prices, setPrices] = useState<ScrapPriceItem[]>(loadStoredPrices);
-  const [lastUpdated, setLastUpdated] = useState<string>(loadStoredUpdatedAt);
-  const [galleryItems, setGalleryItems] = useState<GalleryRecordItem[]>(loadStoredGallery);
-  const [marketNews, setMarketNews] = useState<MarketNewsItem[]>(loadStoredMarketNews);
-  const [companyConfig, setCompanyConfig] = useState<CompanyConfig>(loadStoredCompanyConfig);
+  const [prices, setPrices] = useState<ScrapPriceItem[]>(DEFAULT_SCRAP_PRICES);
+  const [lastUpdated, setLastUpdated] = useState<string>(() => formatTimestamp(new Date()));
+  const [galleryItems, setGalleryItems] = useState<GalleryRecordItem[]>(DEFAULT_GALLERY_ITEMS);
+  const [marketNews, setMarketNews] = useState<MarketNewsItem[]>(DEFAULT_MARKET_NEWS);
+  const [companyConfig, setCompanyConfig] = useState<CompanyConfig>(COMPANY_CONFIG);
   const [isEditingCompanyInfo, setIsEditingCompanyInfo] = useState<boolean>(false);
-  const [companyDraft, setCompanyDraft] = useState<CompanyConfig>(loadStoredCompanyConfig);
-  const [selectedItemId, setSelectedItemId] = useState<string>(() => loadStoredPrices()[0]?.id ?? '');
+  const [companyDraft, setCompanyDraft] = useState<CompanyConfig>(COMPANY_CONFIG);
+  const [selectedItemId, setSelectedItemId] = useState<string>(
+    () => DEFAULT_SCRAP_PRICES[0]?.id ?? ''
+  );
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<{message: string; type: 'success' | 'error'} | null>(
@@ -306,7 +197,7 @@ export default function App() {
   }, []);
 
   const reportSupabaseResult = useCallback(
-    (result: SupabaseSyncResult, successMessage?: string) => {
+    (result: SupabaseSyncResult, successMessage = '모든 기기(PC/모바일)에 반영되었습니다.') => {
       if (!result.ok) {
         showToast(
           `Supabase DB 저장 실패: ${result.errorMessage ?? '알 수 없는 오류가 발생했습니다.'}`,
@@ -314,9 +205,7 @@ export default function App() {
         );
         return;
       }
-      if (successMessage) {
-        showToast(successMessage, 'success');
-      }
+      showToast(successMessage, 'success');
     },
     [showToast]
   );
@@ -368,63 +257,37 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    try {
+      LEGACY_STORAGE_KEYS.forEach((key) => {
+        window.localStorage.removeItem(key);
+      });
+    } catch {
+      // ignore storage errors
+    }
+
     let isMounted = true;
     void fetchAllSiteDataFromSupabase(COMPANY_CONFIG).then((remote) => {
       if (!isMounted || !remote) return;
 
       if (remote.prices && remote.prices.length > 0) {
         setPrices(remote.prices);
-        try {
-          window.localStorage.setItem(STORAGE_KEYS.prices, JSON.stringify(remote.prices));
-        } catch {
-          // ignore storage errors
-        }
       }
 
       if (remote.pricesUpdatedAt) {
         setLastUpdated(remote.pricesUpdatedAt);
-        try {
-          window.localStorage.setItem(STORAGE_KEYS.updatedAt, remote.pricesUpdatedAt);
-        } catch {
-          // ignore storage errors
-        }
-      }
-
-      if (remote.galleryItems && remote.galleryItems.length > 0) {
-        setGalleryItems(remote.galleryItems);
-        try {
-          window.localStorage.setItem(
-            STORAGE_KEYS.gallery,
-            JSON.stringify(remote.galleryItems)
-          );
-        } catch {
-          // ignore storage errors
-        }
-      }
-
-      if (remote.marketNews && remote.marketNews.length > 0) {
-        setMarketNews(remote.marketNews);
-        try {
-          window.localStorage.setItem(
-            STORAGE_KEYS.marketNews,
-            JSON.stringify(remote.marketNews)
-          );
-        } catch {
-          // ignore storage errors
-        }
       }
 
       if (remote.companyConfig) {
         setCompanyConfig(remote.companyConfig);
         setCompanyDraft(remote.companyConfig);
-        try {
-          window.localStorage.setItem(
-            STORAGE_KEYS.companyConfig,
-            JSON.stringify(remote.companyConfig)
-          );
-        } catch {
-          // ignore storage errors
-        }
+      }
+
+      if (remote.galleryItems !== null) {
+        setGalleryItems(remote.galleryItems);
+      }
+
+      if (remote.marketNews !== null) {
+        setMarketNews(remote.marketNews);
       }
     });
 
@@ -449,59 +312,33 @@ export default function App() {
     const nowFormatted = formatTimestamp(new Date());
     setPrices(updatedPrices);
     setLastUpdated(nowFormatted);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.prices, JSON.stringify(updatedPrices));
-      window.localStorage.setItem(STORAGE_KEYS.updatedAt, nowFormatted);
-    } catch {
-      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.', 'error');
-    }
-    void syncScrapPricesToSupabase(updatedPrices, companyConfig, nowFormatted).then((res) => {
+    void syncScrapPricesToSupabase(updatedPrices, nowFormatted).then((res) => {
       reportSupabaseResult(res);
     });
   };
 
   const handleAddGalleryItem = (newItem: GalleryRecordItem) => {
     const updated = [newItem, ...galleryItems];
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
-      setGalleryItems(updated);
-      void syncGalleryToSupabase(updated).then((res) => {
-        reportSupabaseResult(res);
-      });
-    } catch {
-      showToast(
-        '저장 용량이 초과되어 사진을 저장할 수 없습니다. 기존 사진을 삭제한 뒤 다시 시도해 주세요.',
-        'error'
-      );
-    }
+    setGalleryItems(updated);
+    void syncPortfolioToSupabase(updated).then((res) => {
+      reportSupabaseResult(res);
+    });
   };
 
   const handleUpdateGalleryItem = (updatedItem: GalleryRecordItem) => {
     const updated = galleryItems.map((item) =>
       item.id === updatedItem.id ? updatedItem : item
     );
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
-      setGalleryItems(updated);
-      showToast('실적 카드가 수정되었습니다.');
-      void syncGalleryToSupabase(updated).then((res) => {
-        reportSupabaseResult(res);
-      });
-    } catch {
-      showToast('저장 용량이 초과되어 변경 사항을 저장할 수 없습니다.', 'error');
-    }
+    setGalleryItems(updated);
+    void syncPortfolioToSupabase(updated).then((res) => {
+      reportSupabaseResult(res);
+    });
   };
 
   const handleDeleteGalleryItem = (id: string) => {
     const updated = galleryItems.filter((item) => item.id !== id);
     setGalleryItems(updated);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
-      showToast('실적 사진이 삭제되었습니다.');
-    } catch {
-      // ignore
-    }
-    void syncGalleryToSupabase(updated).then((res) => {
+    void syncPortfolioToSupabase(updated).then((res) => {
       reportSupabaseResult(res);
     });
   };
@@ -509,12 +346,7 @@ export default function App() {
   const handleAddNewsItem = (newItem: MarketNewsItem) => {
     const updated = [newItem, ...marketNews];
     setMarketNews(updated);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.marketNews, JSON.stringify(updated));
-    } catch {
-      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.', 'error');
-    }
-    void syncMarketNewsToSupabase(updated).then((res) => {
+    void syncNewsToSupabase(updated).then((res) => {
       reportSupabaseResult(res);
     });
   };
@@ -524,12 +356,7 @@ export default function App() {
       item.id === updatedItem.id ? updatedItem : item
     );
     setMarketNews(updated);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.marketNews, JSON.stringify(updated));
-    } catch {
-      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.', 'error');
-    }
-    void syncMarketNewsToSupabase(updated).then((res) => {
+    void syncNewsToSupabase(updated).then((res) => {
       reportSupabaseResult(res);
     });
   };
@@ -537,12 +364,7 @@ export default function App() {
   const handleDeleteNewsItem = (id: string) => {
     const updated = marketNews.filter((item) => item.id !== id);
     setMarketNews(updated);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.marketNews, JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-    void syncMarketNewsToSupabase(updated).then((res) => {
+    void syncNewsToSupabase(updated).then((res) => {
       reportSupabaseResult(res);
     });
   };
@@ -580,13 +402,8 @@ export default function App() {
     };
     setCompanyConfig(updated);
     setIsEditingCompanyInfo(false);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.companyConfig, JSON.stringify(updated));
-    } catch {
-      showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.', 'error');
-    }
-    void syncCompanyConfigToSupabase(updated, lastUpdated).then((res) => {
-      reportSupabaseResult(res, '회사 연락처 및 위치 정보가 저장되었습니다.');
+    void syncContactsToSupabase(updated).then((res) => {
+      reportSupabaseResult(res);
     });
   };
 
@@ -606,13 +423,8 @@ export default function App() {
       sameAsCallPhone: next.sameAsCall,
     };
     setCompanyConfig(updated);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.companyConfig, JSON.stringify(updated));
-    } catch {
-      showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.', 'error');
-    }
-    void syncCompanyConfigToSupabase(updated, lastUpdated).then((res) => {
-      reportSupabaseResult(res, '상담 전화 및 문자 번호가 저장되었습니다.');
+    void syncContactsToSupabase(updated).then((res) => {
+      reportSupabaseResult(res);
     });
   };
 
