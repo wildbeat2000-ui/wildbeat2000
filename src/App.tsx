@@ -1,5 +1,14 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {ArrowDown, Building2, CheckCircle2, Lock, Pencil, Unlock} from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowDown,
+  Building2,
+  CheckCircle2,
+  Lock,
+  Pencil,
+  Unlock,
+  X,
+} from 'lucide-react';
 import {AdminPasscodeModal} from './components/AdminPasscodeModal';
 import {CalculatorSection} from './components/CalculatorSection';
 import {CallFlipButton} from './components/CallFlipButton';
@@ -8,6 +17,7 @@ import {MarketNewsSection} from './components/MarketNewsSection';
 import {PriceTableSection} from './components/PriceTableSection';
 import {
   fetchAllSiteDataFromSupabase,
+  SupabaseSyncResult,
   syncCompanyConfigToSupabase,
   syncGalleryToSupabase,
   syncMarketNewsToSupabase,
@@ -286,18 +296,37 @@ export default function App() {
   const [selectedItemId, setSelectedItemId] = useState<string>(() => loadStoredPrices()[0]?.id ?? '');
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string>('');
+  const [toast, setToast] = useState<{message: string; type: 'success' | 'error'} | null>(
+    null
+  );
   const [heroImageBroken, setHeroImageBroken] = useState<boolean>(false);
 
-  const showToast = useCallback((message: string) => {
-    setToastMessage(message);
+  const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+    setToast({message, type});
   }, []);
 
+  const reportSupabaseResult = useCallback(
+    (result: SupabaseSyncResult, successMessage?: string) => {
+      if (!result.ok) {
+        showToast(
+          `Supabase DB 저장 실패: ${result.errorMessage ?? '알 수 없는 오류가 발생했습니다.'}`,
+          'error'
+        );
+        return;
+      }
+      if (successMessage) {
+        showToast(successMessage, 'success');
+      }
+    },
+    [showToast]
+  );
+
   useEffect(() => {
-    if (!toastMessage) return;
-    const timer = window.setTimeout(() => setToastMessage(''), 2600);
+    if (!toast) return;
+    const duration = toast.type === 'error' ? 7000 : 2600;
+    const timer = window.setTimeout(() => setToast(null), duration);
     return () => window.clearTimeout(timer);
-  }, [toastMessage]);
+  }, [toast]);
 
   useEffect(() => {
     if (!prices.some((p) => p.id === selectedItemId) && prices[0]) {
@@ -424,9 +453,11 @@ export default function App() {
       window.localStorage.setItem(STORAGE_KEYS.prices, JSON.stringify(updatedPrices));
       window.localStorage.setItem(STORAGE_KEYS.updatedAt, nowFormatted);
     } catch {
-      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.');
+      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.', 'error');
     }
-    void syncScrapPricesToSupabase(updatedPrices, companyConfig, nowFormatted);
+    void syncScrapPricesToSupabase(updatedPrices, companyConfig, nowFormatted).then((res) => {
+      reportSupabaseResult(res);
+    });
   };
 
   const handleAddGalleryItem = (newItem: GalleryRecordItem) => {
@@ -434,9 +465,14 @@ export default function App() {
     try {
       window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
       setGalleryItems(updated);
-      void syncGalleryToSupabase(updated);
+      void syncGalleryToSupabase(updated).then((res) => {
+        reportSupabaseResult(res);
+      });
     } catch {
-      showToast('저장 용량이 초과되어 사진을 저장할 수 없습니다. 기존 사진을 삭제한 뒤 다시 시도해 주세요.');
+      showToast(
+        '저장 용량이 초과되어 사진을 저장할 수 없습니다. 기존 사진을 삭제한 뒤 다시 시도해 주세요.',
+        'error'
+      );
     }
   };
 
@@ -448,9 +484,11 @@ export default function App() {
       window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
       setGalleryItems(updated);
       showToast('실적 카드가 수정되었습니다.');
-      void syncGalleryToSupabase(updated);
+      void syncGalleryToSupabase(updated).then((res) => {
+        reportSupabaseResult(res);
+      });
     } catch {
-      showToast('저장 용량이 초과되어 변경 사항을 저장할 수 없습니다.');
+      showToast('저장 용량이 초과되어 변경 사항을 저장할 수 없습니다.', 'error');
     }
   };
 
@@ -463,7 +501,9 @@ export default function App() {
     } catch {
       // ignore
     }
-    void syncGalleryToSupabase(updated);
+    void syncGalleryToSupabase(updated).then((res) => {
+      reportSupabaseResult(res);
+    });
   };
 
   const handleAddNewsItem = (newItem: MarketNewsItem) => {
@@ -472,9 +512,11 @@ export default function App() {
     try {
       window.localStorage.setItem(STORAGE_KEYS.marketNews, JSON.stringify(updated));
     } catch {
-      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.');
+      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.', 'error');
     }
-    void syncMarketNewsToSupabase(updated);
+    void syncMarketNewsToSupabase(updated).then((res) => {
+      reportSupabaseResult(res);
+    });
   };
 
   const handleUpdateNewsItem = (updatedItem: MarketNewsItem) => {
@@ -485,9 +527,11 @@ export default function App() {
     try {
       window.localStorage.setItem(STORAGE_KEYS.marketNews, JSON.stringify(updated));
     } catch {
-      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.');
+      showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.', 'error');
     }
-    void syncMarketNewsToSupabase(updated);
+    void syncMarketNewsToSupabase(updated).then((res) => {
+      reportSupabaseResult(res);
+    });
   };
 
   const handleDeleteNewsItem = (id: string) => {
@@ -498,7 +542,9 @@ export default function App() {
     } catch {
       // ignore
     }
-    void syncMarketNewsToSupabase(updated);
+    void syncMarketNewsToSupabase(updated).then((res) => {
+      reportSupabaseResult(res);
+    });
   };
 
   const handleAdminButtonClick = () => {
@@ -536,11 +582,12 @@ export default function App() {
     setIsEditingCompanyInfo(false);
     try {
       window.localStorage.setItem(STORAGE_KEYS.companyConfig, JSON.stringify(updated));
-      showToast('회사 연락처 및 위치 정보가 저장되었습니다.');
     } catch {
-      showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.');
+      showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.', 'error');
     }
-    void syncCompanyConfigToSupabase(updated, lastUpdated);
+    void syncCompanyConfigToSupabase(updated, lastUpdated).then((res) => {
+      reportSupabaseResult(res, '회사 연락처 및 위치 정보가 저장되었습니다.');
+    });
   };
 
   const handleUpdatePhoneNumbers = (next: {
@@ -561,11 +608,12 @@ export default function App() {
     setCompanyConfig(updated);
     try {
       window.localStorage.setItem(STORAGE_KEYS.companyConfig, JSON.stringify(updated));
-      showToast('상담 전화 및 문자 번호가 저장되었습니다.');
     } catch {
-      showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.');
+      showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.', 'error');
     }
-    void syncCompanyConfigToSupabase(updated, lastUpdated);
+    void syncCompanyConfigToSupabase(updated, lastUpdated).then((res) => {
+      reportSupabaseResult(res, '상담 전화 및 문자 번호가 저장되었습니다.');
+    });
   };
 
   const isBlogExternalUrl = /^https?:\/\//i.test(companyConfig.blog.trim());
@@ -964,14 +1012,32 @@ export default function App() {
       </div>
 
       {/* 토스트 알림 */}
-      {toastMessage && (
+      {toast && (
         <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white shadow-lg sm:text-sm whitespace-nowrap"
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+          className={`fixed bottom-20 left-1/2 z-50 flex max-w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold text-white shadow-lg sm:text-sm ${
+            toast.type === 'error'
+              ? 'border border-[#FCA5A5]/40 bg-[#991B1B]'
+              : 'bg-[#0F172A]'
+          }`}
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
-          <span>{toastMessage}</span>
+          {toast.type === 'error' ? (
+            <AlertCircle className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
+          )}
+          <span className="break-words">{toast.message}</span>
+          {toast.type === 'error' && (
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="에러 알림 닫기"
+              className="ml-1 shrink-0 rounded p-0.5 text-white/80 hover:bg-white/15 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
 

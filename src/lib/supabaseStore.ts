@@ -5,7 +5,7 @@ import {
   ScrapCategory,
   ScrapPriceItem,
 } from '../types';
-import {isSupabaseConfigured, supabase} from './supabase';
+import {isSupabaseConfigured, supabase, supabaseConfigError} from './supabase';
 
 const SITE_DATA_TABLE = 'tmc_site_data';
 
@@ -28,6 +28,25 @@ export interface RemoteSiteData {
   galleryItems: GalleryRecordItem[] | null;
   marketNews: MarketNewsItem[] | null;
   companyConfig: CompanyConfig | null;
+}
+
+export interface SupabaseSyncResult {
+  ok: boolean;
+  errorMessage?: string;
+}
+
+function formatSupabaseError(error: {
+  code?: string;
+  message?: string;
+  details?: string | null;
+  hint?: string | null;
+}): string {
+  const parts = [
+    error.code ? `[${error.code}]` : '',
+    error.message || 'Supabase 요청 중 오류가 발생했습니다.',
+    error.hint ? `(${error.hint})` : '',
+  ].filter(Boolean);
+  return parts.join(' ');
 }
 
 function normalizeScrapCategory(value: unknown): ScrapCategory {
@@ -211,8 +230,13 @@ export async function fetchAllSiteDataFromSupabase(
 async function upsertSiteDataRow(
   id: string,
   data: Record<string, unknown>
-): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
+): Promise<SupabaseSyncResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      ok: false,
+      errorMessage: supabaseConfigError ?? 'Supabase 클라이언트가 초기화되지 않았습니다.',
+    };
+  }
   try {
     const {error} = await supabase.from(SITE_DATA_TABLE).upsert(
       {
@@ -222,9 +246,19 @@ async function upsertSiteDataRow(
       },
       {onConflict: 'id'}
     );
-    return !error;
-  } catch {
-    return false;
+    if (error) {
+      return {
+        ok: false,
+        errorMessage: formatSupabaseError(error),
+      };
+    }
+    return {ok: true};
+  } catch (err) {
+    return {
+      ok: false,
+      errorMessage:
+        err instanceof Error ? err.message : '네트워크 통신 중 알 수 없는 오류가 발생했습니다.',
+    };
   }
 }
 
@@ -232,26 +266,30 @@ export async function syncScrapPricesToSupabase(
   prices: ScrapPriceItem[],
   companyConfig: CompanyConfig,
   updatedAt: string
-): Promise<boolean> {
+): Promise<SupabaseSyncResult> {
   const sanitized = sanitizeScrapPrices(prices) ?? [];
-  const ok = await upsertSiteDataRow(ROW_IDS.prices, {
+  const pricesRes = await upsertSiteDataRow(ROW_IDS.prices, {
     items: sanitized,
     updatedAt: String(updatedAt),
   });
-  if (ok) {
-    await syncCompanyConfigToSupabase(companyConfig);
+  if (!pricesRes.ok) {
+    return pricesRes;
   }
-  return ok;
+  return syncCompanyConfigToSupabase(companyConfig);
 }
 
-export async function syncGalleryToSupabase(items: GalleryRecordItem[]): Promise<boolean> {
+export async function syncGalleryToSupabase(
+  items: GalleryRecordItem[]
+): Promise<SupabaseSyncResult> {
   const sanitized = sanitizeGalleryItems(items) ?? [];
   return upsertSiteDataRow(ROW_IDS.gallery, {
     items: sanitized,
   });
 }
 
-export async function syncMarketNewsToSupabase(items: MarketNewsItem[]): Promise<boolean> {
+export async function syncMarketNewsToSupabase(
+  items: MarketNewsItem[]
+): Promise<SupabaseSyncResult> {
   const sanitized = sanitizeMarketNews(items) ?? [];
   return upsertSiteDataRow(ROW_IDS.marketNews, {
     items: sanitized,
@@ -261,7 +299,7 @@ export async function syncMarketNewsToSupabase(items: MarketNewsItem[]): Promise
 export async function syncCompanyConfigToSupabase(
   config: CompanyConfig,
   _pricesUpdatedAt?: string
-): Promise<boolean> {
+): Promise<SupabaseSyncResult> {
   const sanitized = sanitizeCompanyConfig(config, config) ?? config;
   return upsertSiteDataRow(ROW_IDS.companyConfig, {
     companyName: sanitized.companyName,
