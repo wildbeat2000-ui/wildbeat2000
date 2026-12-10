@@ -754,26 +754,74 @@ export default function App() {
               </form>
             ) : (
               <>
-                <p className="break-words">
-                  전화 {companyConfig.phone} <span className="mx-1.5 text-[#CBD5E1]">|</span> 이메일{' '}
-                  {companyConfig.email} <span className="mx-1.5 text-[#CBD5E1]">|</span> 블로그{' '}
-                  {isBlogExternalUrl ? (
-                    <a
-                      href={companyConfig.blog}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium text-[#1E3A8A] underline-offset-2 hover:underline"
-                    >
-                      {companyConfig.blog}
-                    </a>
-                  ) : (
-                    companyConfig.blog
-                  )}
-                </p>
-                <p className="break-words">
-                  창고 {companyConfig.warehouse} <span className="mx-1.5 text-[#CBD5E1]">|</span>{' '}
-                  사무실 {companyConfig.office}
-                </p>
+                {/* 모바일 전용 정리 레이아웃 */}
+                <dl className="sm:hidden divide-y divide-[#CBD5E1]/60 rounded-lg border border-[#CBD5E1]/80 bg-white/80 px-3 py-1">
+                  <div className="flex items-start gap-3 py-2">
+                    <dt className="w-11 shrink-0 font-semibold text-[#0F172A]">전화</dt>
+                    <dd className="min-w-0 flex-1 break-words text-[#475569]">
+                      {companyConfig.phone}
+                    </dd>
+                  </div>
+                  <div className="flex items-start gap-3 py-2">
+                    <dt className="w-11 shrink-0 font-semibold text-[#0F172A]">이메일</dt>
+                    <dd className="min-w-0 flex-1 break-all text-[#475569]">
+                      {companyConfig.email}
+                    </dd>
+                  </div>
+                  <div className="flex items-start gap-3 py-2">
+                    <dt className="w-11 shrink-0 font-semibold text-[#0F172A]">블로그</dt>
+                    <dd className="min-w-0 flex-1 break-all text-[#475569]">
+                      {isBlogExternalUrl ? (
+                        <a
+                          href={companyConfig.blog}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-[#1E3A8A] underline-offset-2 hover:underline"
+                        >
+                          {companyConfig.blog}
+                        </a>
+                      ) : (
+                        companyConfig.blog
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex items-start gap-3 py-2">
+                    <dt className="w-11 shrink-0 font-semibold text-[#0F172A]">창고</dt>
+                    <dd className="min-w-0 flex-1 break-words text-[#475569]">
+                      {companyConfig.warehouse}
+                    </dd>
+                  </div>
+                  <div className="flex items-start gap-3 py-2">
+                    <dt className="w-11 shrink-0 font-semibold text-[#0F172A]">사무실</dt>
+                    <dd className="min-w-0 flex-1 break-words text-[#475569]">
+                      {companyConfig.office}
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* 태블릿·PC 기존 레이아웃 */}
+                <div className="hidden sm:block space-y-2">
+                  <p className="break-words">
+                    전화 {companyConfig.phone} <span className="mx-1.5 text-[#CBD5E1]">|</span> 이메일{' '}
+                    {companyConfig.email} <span className="mx-1.5 text-[#CBD5E1]">|</span> 블로그{' '}
+                    {isBlogExternalUrl ? (
+                      <a
+                        href={companyConfig.blog}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-[#1E3A8A] underline-offset-2 hover:underline"
+                      >
+                        {companyConfig.blog}
+                      </a>
+                    ) : (
+                      companyConfig.blog
+                    )}
+                  </p>
+                  <p className="break-words">
+                    창고 {companyConfig.warehouse} <span className="mx-1.5 text-[#CBD5E1]">|</span>{' '}
+                    사무실 {companyConfig.office}
+                  </p>
+                </div>
               </>
             )}
 
