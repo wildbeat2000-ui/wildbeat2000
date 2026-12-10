@@ -436,19 +436,25 @@ export default function App() {
       <header className="sticky top-0 z-30 border-b border-[#CBD5E1] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-8 sm:px-6">
           <a
-            href="/"
+            href=""
             onClick={(e) => {
               e.preventDefault();
+              e.stopPropagation();
+              if ('scrollRestoration' in window.history) {
+                window.history.scrollRestoration = 'manual';
+              }
+              window.scrollTo(0, 0);
               window.location.reload();
             }}
-            aria-label="T.M.C(보물금속) 페이지 새로고침"
-            className="flex cursor-pointer items-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] rounded"
+            title="페이지 새로고침 (F5)"
+            aria-label="T.M.C(보물금속) 페이지 새로고침 (F5)"
+            className="flex cursor-pointer items-center shrink-0 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
           >
             <img
               src="/assets/aistudio/tmc_header_logo.png"
               alt="T.M.C Treasure Metal Company"
               referrerPolicy="no-referrer"
-              className="h-7 w-auto max-w-[128px] bg-transparent object-contain sm:h-8 sm:max-w-[160px]"
+              className="h-7 w-auto max-w-[128px] cursor-pointer bg-transparent object-contain sm:h-8 sm:max-w-[160px]"
             />
           </a>
 
