@@ -21,7 +21,10 @@ interface GallerySectionProps {
   onShowToast: (message: string) => void;
 }
 
-const ITEMS_PER_PAGE = 3;
+function getInitialItemsPerPage(): number {
+  if (typeof window === 'undefined') return 3;
+  return window.matchMedia('(min-width: 768px)').matches ? 3 : 2;
+}
 
 export const GallerySection: React.FC<GallerySectionProps> = ({
   items,
@@ -37,7 +40,8 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
   const [brokenImageIds, setBrokenImageIds] = useState<Record<string, boolean>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 페이지네이션 (PC·태블릿·모바일 공통 3장 단위)
+  // 반응형 페이지네이션 (PC·태블릿: 3장 단위, 모바일: 2장 단위)
+  const [itemsPerPage, setItemsPerPage] = useState<number>(getInitialItemsPerPage);
   const [currentPage, setCurrentPage] = useState<number>(0);
   const touchStartXRef = useRef<number | null>(null);
 
@@ -56,10 +60,20 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
   // 전체 보기 모달 상태
   const [isAllModalOpen, setIsAllModalOpen] = useState<boolean>(false);
 
-  const totalPages = Math.max(1, Math.ceil(items.length / ITEMS_PER_PAGE));
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    const handleMediaChange = () => {
+      setItemsPerPage(mediaQuery.matches ? 3 : 2);
+    };
+    handleMediaChange();
+    mediaQuery.addEventListener('change', handleMediaChange);
+    return () => mediaQuery.removeEventListener('change', handleMediaChange);
+  }, []);
+
+  const totalPages = Math.max(1, Math.ceil(items.length / itemsPerPage));
   const safePage = Math.min(currentPage, totalPages - 1);
-  const startIndex = safePage * ITEMS_PER_PAGE;
-  const visibleItems = items.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const startIndex = safePage * itemsPerPage;
+  const visibleItems = items.slice(startIndex, startIndex + itemsPerPage);
 
   useEffect(() => {
     if (currentPage !== safePage) {
