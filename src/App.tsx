@@ -6,6 +6,13 @@ import {CallFlipButton} from './components/CallFlipButton';
 import {GallerySection} from './components/GallerySection';
 import {MarketNewsSection} from './components/MarketNewsSection';
 import {PriceTableSection} from './components/PriceTableSection';
+import {
+  fetchAllSiteDataFromSupabase,
+  syncCompanyConfigToSupabase,
+  syncGalleryToSupabase,
+  syncMarketNewsToSupabase,
+  syncScrapPricesToSupabase,
+} from './lib/supabaseStore';
 import {CompanyConfig, GalleryRecordItem, MarketNewsItem, ScrapPriceItem} from './types';
 import {formatTimestamp} from './utils/format';
 
@@ -331,6 +338,72 @@ export default function App() {
     setMetaTag('name', 'twitter:image', ogImageUrl);
   }, []);
 
+  useEffect(() => {
+    let isMounted = true;
+    void fetchAllSiteDataFromSupabase(COMPANY_CONFIG).then((remote) => {
+      if (!isMounted || !remote) return;
+
+      if (remote.prices && remote.prices.length > 0) {
+        setPrices(remote.prices);
+        try {
+          window.localStorage.setItem(STORAGE_KEYS.prices, JSON.stringify(remote.prices));
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      if (remote.pricesUpdatedAt) {
+        setLastUpdated(remote.pricesUpdatedAt);
+        try {
+          window.localStorage.setItem(STORAGE_KEYS.updatedAt, remote.pricesUpdatedAt);
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      if (remote.galleryItems && remote.galleryItems.length > 0) {
+        setGalleryItems(remote.galleryItems);
+        try {
+          window.localStorage.setItem(
+            STORAGE_KEYS.gallery,
+            JSON.stringify(remote.galleryItems)
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      if (remote.marketNews && remote.marketNews.length > 0) {
+        setMarketNews(remote.marketNews);
+        try {
+          window.localStorage.setItem(
+            STORAGE_KEYS.marketNews,
+            JSON.stringify(remote.marketNews)
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      if (remote.companyConfig) {
+        setCompanyConfig(remote.companyConfig);
+        setCompanyDraft(remote.companyConfig);
+        try {
+          window.localStorage.setItem(
+            STORAGE_KEYS.companyConfig,
+            JSON.stringify(remote.companyConfig)
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const scrollToSection = (sectionId: string) => {
     const target = document.getElementById(sectionId);
     if (target) {
@@ -353,6 +426,7 @@ export default function App() {
     } catch {
       showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.');
     }
+    void syncScrapPricesToSupabase(updatedPrices, companyConfig, nowFormatted);
   };
 
   const handleAddGalleryItem = (newItem: GalleryRecordItem) => {
@@ -360,6 +434,7 @@ export default function App() {
     try {
       window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
       setGalleryItems(updated);
+      void syncGalleryToSupabase(updated);
     } catch {
       showToast('저장 용량이 초과되어 사진을 저장할 수 없습니다. 기존 사진을 삭제한 뒤 다시 시도해 주세요.');
     }
@@ -373,6 +448,7 @@ export default function App() {
       window.localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(updated));
       setGalleryItems(updated);
       showToast('실적 카드가 수정되었습니다.');
+      void syncGalleryToSupabase(updated);
     } catch {
       showToast('저장 용량이 초과되어 변경 사항을 저장할 수 없습니다.');
     }
@@ -387,6 +463,7 @@ export default function App() {
     } catch {
       // ignore
     }
+    void syncGalleryToSupabase(updated);
   };
 
   const handleAddNewsItem = (newItem: MarketNewsItem) => {
@@ -397,6 +474,7 @@ export default function App() {
     } catch {
       showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.');
     }
+    void syncMarketNewsToSupabase(updated);
   };
 
   const handleUpdateNewsItem = (updatedItem: MarketNewsItem) => {
@@ -409,6 +487,7 @@ export default function App() {
     } catch {
       showToast('브라우저 저장 공간이 부족하여 일부 변경 사항이 유지되지 않을 수 있습니다.');
     }
+    void syncMarketNewsToSupabase(updated);
   };
 
   const handleDeleteNewsItem = (id: string) => {
@@ -419,6 +498,7 @@ export default function App() {
     } catch {
       // ignore
     }
+    void syncMarketNewsToSupabase(updated);
   };
 
   const handleAdminButtonClick = () => {
@@ -460,6 +540,7 @@ export default function App() {
     } catch {
       showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.');
     }
+    void syncCompanyConfigToSupabase(updated, lastUpdated);
   };
 
   const handleUpdatePhoneNumbers = (next: {
@@ -484,6 +565,7 @@ export default function App() {
     } catch {
       showToast('브라우저 저장 공간이 부족하여 변경 사항이 유지되지 않을 수 있습니다.');
     }
+    void syncCompanyConfigToSupabase(updated, lastUpdated);
   };
 
   const isBlogExternalUrl = /^https?:\/\//i.test(companyConfig.blog.trim());
