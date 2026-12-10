@@ -68,7 +68,7 @@ export const CallFlipButton: React.FC<CallFlipButtonProps> = ({
 
   const isHero = variant === 'hero';
   const containerClass = isHero
-    ? 'perspective-1000 h-[48px] w-full sm:w-auto sm:min-w-[200px]'
+    ? 'perspective-1000 h-[48px] w-full sm:w-auto sm:min-w-[220px]'
     : 'perspective-1000 h-[44px] w-full';
 
   const frontStyleClass = isHero
@@ -76,12 +76,12 @@ export const CallFlipButton: React.FC<CallFlipButtonProps> = ({
     : 'bg-[#0F172A] px-3 text-xs font-semibold text-white hover:bg-[#1E3A8A] sm:text-sm';
 
   const backStyleClass = isHero
-    ? 'border border-[#1e293b] bg-[#1e293b] px-3.5 text-white'
-    : 'border border-[#475569] bg-[#334155] px-3 text-white';
+    ? 'border border-[#1e293b] bg-[#1e293b] px-11 text-white'
+    : 'border border-[#475569] bg-[#334155] px-10 text-white';
 
   const copyBtnClass = isHero
-    ? 'h-8 w-8 rounded-lg bg-white/15 text-white hover:bg-white/25'
-    : 'h-7 w-7 rounded-lg bg-white/15 text-white hover:bg-white/25';
+    ? 'right-2 h-8 w-8 rounded-lg bg-white/15 text-white hover:bg-white/25'
+    : 'right-2 h-7 w-7 rounded-lg bg-white/15 text-white hover:bg-white/25';
 
   if (!isDesktopOrTablet) {
     return (
@@ -135,13 +135,13 @@ export const CallFlipButton: React.FC<CallFlipButtonProps> = ({
               setIsFlipped(false);
             }
           }}
-          className={`backface-hidden rotate-y-180 absolute inset-0 flex h-full w-full cursor-pointer items-center justify-between gap-2 rounded-xl ${backStyleClass} ${
+          className={`backface-hidden rotate-y-180 absolute inset-0 flex h-full w-full cursor-pointer items-center justify-center rounded-xl ${backStyleClass} ${
             !isFlipped ? 'pointer-events-none' : ''
           }`}
         >
           <span
             title={callPhone}
-            className="min-w-0 flex-1 truncate font-mono-num text-xs font-bold tracking-tight tabular-nums sm:text-sm"
+            className="w-full truncate text-center font-mono-num text-xs font-bold tracking-tight tabular-nums sm:text-sm"
           >
             {callPhone}
           </span>
@@ -149,7 +149,7 @@ export const CallFlipButton: React.FC<CallFlipButtonProps> = ({
             type="button"
             onClick={handleCopyPhone}
             aria-label="상담 전화번호 복사"
-            className={`inline-flex shrink-0 items-center justify-center transition-colors ${copyBtnClass}`}
+            className={`absolute top-1/2 inline-flex -translate-y-1/2 shrink-0 items-center justify-center transition-colors ${copyBtnClass}`}
           >
             {isCopied ? (
               <Check className="h-3.5 w-3.5" aria-hidden="true" />

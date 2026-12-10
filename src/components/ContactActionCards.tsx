@@ -179,13 +179,13 @@ export const ContactActionCards: React.FC<ContactActionCardsProps> = ({
                 setFlippedCards((prev) => ({...prev, [cardKey]: false}));
               }
             }}
-            className={`backface-hidden rotate-y-180 absolute inset-0 flex min-h-[54px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#1e293b] bg-[#1e293b] px-3 text-white ${
+            className={`backface-hidden rotate-y-180 absolute inset-0 flex min-h-[54px] w-full cursor-pointer items-center justify-center rounded-xl border border-[#1e293b] bg-[#1e293b] px-11 text-white ${
               !isFlipped ? 'pointer-events-none' : ''
             }`}
           >
             <span
               title={phoneText}
-              className="min-w-0 flex-1 truncate font-mono-num text-xs font-bold tracking-tight tabular-nums sm:text-sm"
+              className="w-full truncate text-center font-mono-num text-xs font-bold tracking-tight tabular-nums sm:text-sm"
             >
               {phoneText}
             </span>
@@ -193,7 +193,7 @@ export const ContactActionCards: React.FC<ContactActionCardsProps> = ({
               type="button"
               onClick={(e) => handleCopyPhone(e, cardKey, phoneText)}
               aria-label={`${label} 번호 복사`}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white transition-colors hover:bg-white/25"
+              className="absolute right-2.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white transition-colors hover:bg-white/25"
             >
               {isCopied ? (
                 <Check className="h-4 w-4" aria-hidden="true" />
